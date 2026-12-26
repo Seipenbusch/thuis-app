@@ -116,6 +116,10 @@ input[type=range]{flex:1;width:100%;height:48px;margin:0;accent-color:var(--ink)
 .rc p{font-size:clamp(18px,2.2vw,28px);color:#c4c4be}.rw{display:flex;align-items:center;gap:12px;margin-top:18px;font-size:clamp(18px,2.2vw,28px)}
 .rm{width:min(34vw,300px);min-width:180px}.rm img{width:100%;border-radius:18px;display:block;margin-bottom:14px}.rm b{display:block;font-size:20px;font-weight:600}.rm span{color:#c4c4be}
 #rust.nacht{color:#8c8c86}#rust.nacht p,#rust.nacht .rm span{color:#6c6c67}#rust.nacht img,#rust.nacht svg{opacity:.35}#rust.nacht>img{display:none}
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.app{position:relative;overflow:hidden;aspect-ratio:16/9;padding:12px 14px;border-radius:14px;color:#fff;text-align:left;display:flex;align-items:flex-end}
+.app b{font-size:18px;line-height:1.15;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.app img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ghost{background:none;color:var(--mu)}
 .wrap{display:flex;flex-wrap:wrap;gap:8px}
 .back{align-self:flex-start;height:44px;margin:-8px 0 -10px -6px;padding-right:12px;display:flex;align-items:center;gap:4px;color:var(--mu);font-size:15px;font-weight:500}

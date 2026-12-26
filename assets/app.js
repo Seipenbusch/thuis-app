@@ -445,7 +445,8 @@ const solid = (d) => `<svg aria-hidden="true" width="22" height="22" viewBox="0 
 const act = (a, v = '') => `data-a="${esc(a)}" data-v="${esc(v)}"`;
 const sw = (v, a, i, l) => `<button class="sw" role="switch" aria-checked="${!!v}" aria-label="${esc(l)}" ${act(a, i)}><span></span></button>`;
 const pill = (t, p, a, v) => `<button class="pill" aria-pressed="${!!p}" ${act(a, v)}>${esc(t)}</button>`;
-const img = (p) => { if (!p) return ''; const u = /^https?:/.test(p) ? p : p.startsWith('/') ? url + p : ''; return u ? `<img alt="" src="${esc(u)}">` : ''; };
+const broken = new Set(); // plaatjes die niet laden, zodat er geen leeg icoon blijft staan
+const img = (p) => { if (!p) return ''; const u = /^https?:/.test(p) ? p : p.startsWith('/') ? url + p : ''; return u && !broken.has(u) ? `<img alt="" src="${esc(u)}">` : ''; };
 const pic = (i) => img(at(i).entity_picture_local || at(i).entity_picture);
 const head = (t, r = '') => `<div class="head"><h1>${esc(t)}</h1>${r}</div>`;
 const status = () => { const n = lights().filter(on).length; return n === 0 ? 'Alle lampen uit' : n === 1 ? '1 lamp aan' : n + ' lampen aan'; };
@@ -495,8 +496,23 @@ function volRow(t, id) {
   const a = at(t), v = a.volume_level != null ? Math.round(a.volume_level * 100) : null; if (!playerOn(t) || !(canStep(t) || v != null)) return '';
   return `<div class="sb">${volBtn(t, -1)}${v != null && a.supported_features & 4 ? `<input type="range" id="${id}" min="0" max="100" aria-label="Volume" value="${v}" data-r="vol" data-v="${esc(t)}">` : `<span style="flex:1;text-align:center;font-weight:500">Volume${v != null ? ' ' + v : ''}</span>`}${volBtn(t, 1)}<button class="pill" aria-pressed="${!!a.is_volume_muted}" ${act('mute', t)}>${a.is_volume_muted ? 'Gedempt' : 'Demp'}</button></div>`;
 }
+/* Bronnen van de tv zijn ingangen of apps. Apps krijgen een tegel. */
+const isInput = (n) => /^((live ?)?tv|hdmi.*|av ?\d*|component.*|usb.*|scart.*|dvb.*|antenn.*|kabel.*|satelliet.*|pc|dvi.*|vga.*)$/i.test(n);
+const tvApps = () => { const t = getTv(), u = load('appuse', {}); return t && live(t) ? (at(t).source_list || []).filter((n) => !isInput(n)).sort((a, b) => (u[b] || 0) - (u[a] || 0) || a.localeCompare(b, 'nl')) : []; };
+const slug = (n) => n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\+/g, ' plus').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const TINT = ['#8f2f3f', '#9a4a1f', '#6f5a14', '#2f6b46', '#1f6a72', '#28559a', '#4b45a0', '#7a3b86', '#8a3566', '#4d5a66'];
+const tint = (n) => TINT[([...tvApps()].sort().indexOf(n) * 3) % TINT.length];
+function openApp(n) {
+  const t = getTv(); if (!t) return; const u = load('appuse', {}); u[n] = (u[n] || 0) + 1; save('appuse', u);
+  if (!playerOn(t)) toast('Tv gaat aan en opent ' + n);
+  return tvTo({ input: 'src:' + n, wait: getAct('Film').wait });
+}
+function appTiles() {
+  const l = tvApps(), max = wide() ? 12 : 8, some = ui.allapps ? l : l.slice(0, max); if (!l.length) return '';
+  return `<section class="col"><div class="sb"><h2>Apps op je tv</h2>${l.length > max ? `<button class="pill ghost" ${act('allapps')}>${ui.allapps ? 'Minder' : 'Alle ' + l.length}</button>` : ''}</div><div class="apps">${some.map((n) => `<button class="app" data-k="${esc(n)}" style="background:${tint(n)}" aria-label="Open ${esc(n)} op de tv" ${act('app', n)}><b>${esc(n)}</b>${img('/local/thuis/apps/' + slug(n) + '.png')}</button>`).join('')}</div></section>`;
+}
 function tvCard(t) {
-  const a = at(t), o = playerOn(t), src = [...(a.source_list || [])];
+  const a = at(t), o = playerOn(t), src = (a.source_list || []).filter(isInput);
   return `<section class="card"><div class="sb"><div><h2>Televisie</h2><p class="mu">${esc(stateText(t))}</p></div>${sw(o, 'power', t, 'Televisie aan of uit')}</div>${volRow(t, 'vol')}${o && remoteOf(t) ? `<button class="pill" ${act('sheet', 'remote')}>Afstandsbediening</button>` : ''}${o && src.length ? `<div class="fill">${src.slice(0, 12).map((n) => pill(n, n === a.source, 'src', t + '|' + n)).join('')}</div>` : ''}</section>`;
 }
 const thumbs = (title, l, i, sq) => (l && l.length ? `<section class="col"><h2>${esc(title)}</h2><div class="row thumbs">${l.map((g) => `<button class="th ${sq ? 'sq' : ''}" ${act('start', JSON.stringify([i, g.media_content_type, g.media_content_id]))}><span class="art" style="display:block">${img(g.thumbnail)}</span><b>${esc(g.title)}</b></button>`).join('')}</div></section>` : '');
@@ -543,7 +559,7 @@ ${d.length ? `<section class="card" style="gap:0"><h2 style="margin-bottom:8px">
     if (!x && !s && !t) return head('Entertainment') + '<section class="card"><h2>Nog niets gekoppeld</h2><p class="mu">Koppel je tv, Xbox of Spotify in Home Assistant. Ze verschijnen hier vanzelf.</p></section>';
     const top = [x ? hero(x, true) : '', s ? musicFull(s) : ''].filter(Boolean);
     return head('Entertainment') + `<div class="row" data-k="ac">${a.map(([n, v]) => pill(n, n === 'Gamen' ? playerOn(x) : n === 'Muziek' ? S[s].state === 'playing' : playerOn(t) && !(x && playerOn(x)), 'activity', v)).join('')}</div>`
-      + (top.length ? `<div class="grid ${top.length > 1 ? 'g18' : ''}">${top.join('')}</div>` : '') + (t ? `<div class="grid ${ui.games && ui.games.length ? 'g2 top' : ''}">${tvCard(t)}${thumbs('Je games', (ui.games || []).slice(0, 12), x)}</div>` : thumbs('Je games', ui.games, x)) + thumbs('Je playlists', ui.lists, s, true);
+      + (top.length ? `<div class="grid ${top.length > 1 ? 'g18' : ''}">${top.join('')}</div>` : '') + (t ? `<div class="grid ${ui.games && ui.games.length ? 'g2 top' : ''}">${tvCard(t)}${thumbs('Je games', (ui.games || []).slice(0, 12), x)}</div>` : thumbs('Je games', ui.games, x)) + appTiles() + thumbs('Je playlists', ui.lists, s, true);
   },
   energie() {
     const m = meters(), st = ui.stats, w = powerNow(m), f = (d, o) => d.toLocaleDateString('nl-NL', o), days = { week: 7, maand: 30 }[ui.range];
@@ -684,6 +700,7 @@ const ACT = {
   awake() { setCfg('awake', !cfg.awake); if (N) N.awake(cfg.awake); render(); },
   check() { check(true); },
   install() { if (N && ui.update) { ui.updating = true; render(); N.install(ui.update.apk); } },
+  app: openApp, allapps() { ui.allapps = !ui.allapps; render(); },
   retry() { retry = 0; offSince = Date.now(); if (ws) drop('Opnieuw verbinden'); clearTimeout(timer); connect(); render(); },
   logout() { if (!ui.confirmLogout) { ui.confirmLogout = true; return render(); } ui.confirmLogout = false; ui.tab = 'thuis'; logout(); }
 };
@@ -708,9 +725,8 @@ document.addEventListener('change', (e) => {
   if (c === 'url2') { const u = clean(t.value); if (t.value.trim() && !u) return toast('Dit adres klopt niet'); away = u; save('url2', u); t.blur(); render(); }
   if (c === 'cfg') { setCfg(v, ['imp', 'exp', 'gas'].includes(v) ? (t.value ? [t.value] : []) : t.value); t.blur(); if (['imp', 'exp', 'gas'].includes(v)) loadStats(true); if (v === 'weather') followWeather(); if (v === 'cal') loadAgenda(true); if (v === 'rest') cfg.rest = +t.value, save('cfg', cfg); render(); }
 });
-document.addEventListener('error', (e) => { if (e.target.nodeName === 'IMG') e.target.style.visibility = 'hidden'; }, true);
-document.addEventListener('load', (e) => { if (e.target.nodeName === 'IMG') e.target.style.visibility = ''; }, true);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { retry = 0; if (!online) { offSince = Date.now(); connect(); } else { heard = 0; pulse(); } render(); loadStats(); } });
+document.addEventListener('error', (e) => { if (e.target.nodeName === 'IMG') { broken.add(e.target.getAttribute('src')); soon(); } }, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { retry = 0; broken.clear(); if (!online) { offSince = Date.now(); connect(); } else { heard = 0; pulse(); } render(); loadStats(); } });
 addEventListener('resize', render);
 addEventListener('online', () => { retry = 0; if (!online) { if (ws) drop('Ander netwerk'); connect(); } });
 const UP = { auto: 'autos', autos: 'meer', acts: 'meer', weer: 'thuis', agenda: 'thuis' };
