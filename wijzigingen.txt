@@ -1,2 +1,3 @@
+Spotify starten werkt nu ook als er nog niets speelt
 Apps van je tv als tegels bij Entertainment
 Updates komen voortaan vanzelf via GitHub
