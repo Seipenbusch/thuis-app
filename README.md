@@ -1,0 +1,16 @@
+# Thuis
+
+Android-app om je huis te bedienen via Home Assistant: licht, tv, Xbox, Spotify, koffie, verwarming, energie, weer en automatiseringen.
+
+## Installeren
+Download de nieuwste APK bij [Releases](../../releases/latest). Daarna meldt de app zelf wanneer er een nieuwe versie is.
+
+## Nieuwe versie uitbrengen
+1. Verhoog het nummer in `versie.txt`, bijvoorbeeld van 1.5 naar 1.6.
+2. Beschrijf de wijzigingen in `wijzigingen.txt`. Die tekst staat straks in de app.
+3. Zet het op `main`. GitHub bouwt de APK en maakt de release.
+
+De sleutel waarmee de app wordt ondertekend staat niet in deze repo, maar in de geheimen `THUIS_SLEUTEL` en `THUIS_WACHTWOORD`.
+
+## Zelf bouwen
+`./build.sh` op Ubuntu 24.04. De benodigde pakketten staan bovenaan dat bestand.

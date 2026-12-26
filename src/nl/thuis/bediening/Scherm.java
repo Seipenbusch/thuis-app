@@ -1,0 +1,273 @@
+package nl.thuis.bediening;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.graphics.Color;
+import android.net.Uri;
+import android.net.http.SslError;
+import android.net.wifi.WifiManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.speech.RecognizerIntent;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.JsPromptResult;
+import android.webkit.JsResult;
+import android.webkit.SslErrorHandler;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Het enige scherm: toont de app uit assets en, alleen tijdens inloggen, de pagina van Home Assistant. */
+public final class Scherm extends Activity {
+    private static final String APP = "file:///android_asset/index.html";
+    private static final int SPRAAK = 7;
+    private static WeakReference<Scherm> nu = new WeakReference<Scherm>(null);
+    private WebView web;
+    private volatile boolean eigen = false;   // staat onze eigen pagina open?
+    private volatile String terug = null;     // adres waar Home Assistant na inloggen heen gaat
+    private volatile String aangeboden = null;
+    private boolean donker = false, wakker = false, voor = false;
+    private WifiManager.WifiLock slot;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        nu = new WeakReference<Scherm>(this);
+        web = new WebView(this);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMediaPlaybackRequiresUserGesture(false); // anders blijft een timer stil
+        s.setTextZoom(100);
+        web.setBackgroundColor(Color.TRANSPARENT);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.addJavascriptInterface(new Brug(), "ThuisApp");
+        web.setWebViewClient(new Pagina());
+        web.setWebChromeClient(new Vragen());
+        setContentView(web);
+        balken();
+        open("");
+    }
+
+    private void open(String staart) { terug = null; eigen = true; web.loadUrl(APP + staart); }
+
+    @Override protected void onResume() { super.onResume(); web.onResume(); balken(); voor = true; wifi(wakker); }
+    @Override protected void onPause() { web.onPause(); voor = false; wifi(false); super.onPause(); }
+    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) balken(); }
+
+    @Override public void onBackPressed() {
+        if (!eigen) { open(""); return; }
+        web.evaluateJavascript("window.onBack?onBack():false", new ValueCallback<String>() {
+            @Override public void onReceiveValue(String v) { if (!"true".equals(v)) moveTaskToBack(true); }
+        });
+    }
+
+    private void balken() {
+        int kleur = Color.parseColor(donker ? "#111111" : "#FFFFFF");
+        getWindow().getDecorView().setBackgroundColor(kleur);
+        getWindow().setStatusBarColor(kleur);
+        getWindow().setNavigationBarColor(kleur);
+        int v = donker ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10; // lichte navigatiebalk
+        if (wakker) v |= View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+        getWindow().getDecorView().setSystemUiVisibility(v);
+        if (wakker) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    /** Houdt wifi wakker zolang de app op een vaste tablet in beeld is. */
+    private void wifi(boolean aan) {
+        if (slot == null) {
+            WifiManager m = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (m == null) return;
+            slot = m.createWifiLock(Build.VERSION.SDK_INT >= 29 ? 4 : WifiManager.WIFI_MODE_FULL_HIGH_PERF, "thuis"); // 4: lage vertraging
+            slot.setReferenceCounted(false);
+        }
+        if (aan && !slot.isHeld()) slot.acquire();
+        else if (!aan && slot.isHeld()) slot.release();
+    }
+
+    @Override protected void onActivityResult(int vraag, int uitkomst, Intent i) {
+        super.onActivityResult(vraag, uitkomst, i);
+        if (vraag != SPRAAK || uitkomst != RESULT_OK || i == null) return;
+        ArrayList<String> l = i.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+        if (l != null && !l.isEmpty()) spraak(l.get(0), null);
+    }
+
+    private void spraak(String tekst, String fout) {
+        if (eigen && !isDestroyed()) web.evaluateJavascript("window.onSpeech&&onSpeech(" + (tekst == null ? "null" : JSONObject.quote(tekst)) + "," + (fout == null ? "null" : JSONObject.quote(fout)) + ")", null);
+    }
+
+    private void meld(final JSONObject j) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() { if (eigen && !isDestroyed()) web.evaluateJavascript("window.onUpdate&&onUpdate(" + j + ")", null); }
+        });
+    }
+
+    /** Laat de app weten dat downloaden of installeren klaar is. */
+    static void klaar(String fout) {
+        Scherm s = nu.get();
+        if (s == null) return;
+        try {
+            JSONObject j = new JSONObject().put("busy", false);
+            if (fout != null) j.put("error", fout);
+            s.meld(j);
+        } catch (JSONException e) { throw new IllegalStateException(e); }
+    }
+
+    /** Functies die de eigen pagina mag aanroepen. De inlogpagina van Home Assistant mag dat niet. */
+    private final class Brug {
+        @JavascriptInterface public String version() {
+            try {
+                PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0);
+                return new JSONObject().put("code", p.versionCode).put("name", p.versionName).toString();
+            } catch (Exception e) { return "{\"code\":0,\"name\":\"?\"}"; }
+        }
+
+        @JavascriptInterface public void login(final String adres, final String naar) {
+            if (!eigen || !adres.matches("(?i)https?://.*")) return;
+            runOnUiThread(new Runnable() {
+                @Override public void run() { eigen = false; terug = naar; web.loadUrl(adres); }
+            });
+        }
+
+        @JavascriptInterface public void bars(final boolean d) {
+            if (!eigen) return;
+            runOnUiThread(new Runnable() { @Override public void run() { donker = d; balken(); } });
+        }
+
+        @JavascriptInterface public void awake(final boolean a) {
+            if (!eigen) return;
+            runOnUiThread(new Runnable() { @Override public void run() { wakker = a; balken(); wifi(a && voor); } });
+        }
+
+        @JavascriptInterface public void api(final String id, final String methode, final String basis, final String pad, final String inhoud, final String sleutel) {
+            if (!eigen) return;
+            new Thread() {
+                @Override public void run() {
+                    String[] r;
+                    try { r = Bron.automatisering(methode, basis, pad, inhoud, sleutel); }
+                    catch (Exception e) { r = new String[] { "0", "{\"message\":\"Home Assistant is niet bereikbaar\"}" }; }
+                    final String js = "window.onApi&&onApi(" + JSONObject.quote(id) + "," + r[0] + "," + JSONObject.quote(r[1]) + ")";
+                    runOnUiThread(new Runnable() { @Override public void run() { if (eigen && !isDestroyed()) web.evaluateJavascript(js, null); } });
+                }
+            }.start();
+        }
+
+        /** Helderheid van het scherm, 0 tot 1. Onder 0 volgt de app weer de instelling van het toestel. */
+        @JavascriptInterface public void bright(final float v) {
+            if (!eigen) return;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                WindowManager.LayoutParams p = getWindow().getAttributes();
+                float n = v < 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : Math.min(1f, v);
+                if (p.screenBrightness != n) { p.screenBrightness = n; getWindow().setAttributes(p); }
+            } });
+        }
+
+        /** Opent de spraakherkenning van het toestel zelf. De app krijgt alleen de tekst, geen geluid. */
+        @JavascriptInterface public void listen() {
+            if (!eigen) return;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "nl-NL");
+                i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Wat zal ik doen?");
+                i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                try { startActivityForResult(i, SPRAAK); }
+                catch (Exception e) { spraak(null, "Spraakherkenning is niet beschikbaar op dit toestel"); }
+            } });
+        }
+
+        @JavascriptInterface public void check(final String basis, final String repo) {
+            if (!eigen) return;
+            new Thread() {
+                @Override public void run() {
+                    JSONObject j = new JSONObject();
+                    try {
+                        try {
+                            Bron.Update u = Bron.zoek(basis, repo);
+                            if (u == null) j.put("code", 0);
+                            else { aangeboden = u.apk; j.put("code", u.code).put("name", u.naam).put("apk", u.apk).put("notes", u.tekst); }
+                        } catch (JSONException e) { throw e; }
+                        catch (Exception e) { j.put("code", 0).put("error", String.valueOf(e.getMessage())); }
+                    } catch (JSONException e) { return; }
+                    meld(j);
+                }
+            }.start();
+        }
+
+        @JavascriptInterface public void install(final String apk) {
+            if (!eigen || apk == null || !apk.equals(aangeboden)) return;
+            new Thread() {
+                @Override public void run() {
+                    try { Installatie.start(getApplicationContext(), apk); }
+                    catch (Exception e) { klaar("Downloaden is mislukt. Probeer het opnieuw."); }
+                }
+            }.start();
+        }
+    }
+
+    private final class Pagina extends WebViewClient {
+        @Override public boolean shouldOverrideUrlLoading(WebView w, String u) {
+            if (terug != null && u.startsWith(terug + "&")) { open("#" + u.substring(u.indexOf('?') + 1)); return true; }
+            if (eigen) return !u.startsWith("file:///android_asset/");
+            Uri a = Uri.parse(u), b = Uri.parse(String.valueOf(terug));
+            if (a.getHost() != null && a.getHost().equals(b.getHost())) return false;
+            try { startActivity(new Intent(Intent.ACTION_VIEW, a)); } catch (Exception e) { /* geen browser */ }
+            return true;
+        }
+
+        @Override public void onReceivedError(WebView w, WebResourceRequest r, WebResourceError e) {
+            if (r.isForMainFrame() && !eigen) open("#fout=1");
+        }
+
+        @Override public void onReceivedSslError(WebView w, SslErrorHandler h, SslError e) {
+            h.cancel();
+            if (!eigen) open("#fout=1");
+        }
+    }
+
+    private final class Vragen extends WebChromeClient {
+        @Override public boolean onJsConfirm(WebView w, String u, String tekst, final JsResult r) {
+            new AlertDialog.Builder(Scherm.this).setMessage(tekst)
+                .setPositiveButton("Ja", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int k) { r.confirm(); } })
+                .setNegativeButton("Annuleer", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int k) { r.cancel(); } })
+                .setOnCancelListener(new DialogInterface.OnCancelListener() { @Override public void onCancel(DialogInterface d) { r.cancel(); } })
+                .show();
+            return true;
+        }
+
+        @Override public boolean onJsPrompt(WebView w, String u, String tekst, String begin, final JsPromptResult r) {
+            final EditText veld = new EditText(Scherm.this);
+            veld.setSingleLine(true);
+            veld.setText(begin);
+            FrameLayout vak = new FrameLayout(Scherm.this);
+            int m = Math.round(20 * getResources().getDisplayMetrics().density);
+            vak.setPadding(m, m / 2, m, 0);
+            vak.addView(veld);
+            new AlertDialog.Builder(Scherm.this).setMessage(tekst).setView(vak)
+                .setPositiveButton("Bewaar", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int k) { r.confirm(veld.getText().toString()); } })
+                .setNegativeButton("Annuleer", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int k) { r.cancel(); } })
+                .setOnCancelListener(new DialogInterface.OnCancelListener() { @Override public void onCancel(DialogInterface d) { r.cancel(); } })
+                .show();
+            return true;
+        }
+    }
+}

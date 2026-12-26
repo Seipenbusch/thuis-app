@@ -1,0 +1,6 @@
+/build/
+/update/
+/sleutel/
+*.jks
+*.keystore
+wachtwoord.txt

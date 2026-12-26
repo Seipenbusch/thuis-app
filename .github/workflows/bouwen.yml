@@ -1,0 +1,48 @@
+name: App bouwen
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: bouwen
+jobs:
+  bouwen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SLEUTEL_B64: ${{ secrets.THUIS_SLEUTEL }}
+      WACHTWOORD: ${{ secrets.THUIS_WACHTWOORD }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Controleer versie en geheimen
+        id: klaar
+        run: |
+          V="v$(tr -d ' \n' < versie.txt)"
+          echo "versie=$V" >> "$GITHUB_OUTPUT"
+          if [ -z "$SLEUTEL_B64" ] || [ -z "$WACHTWOORD" ]; then
+            echo "::warning::Voeg eerst de geheimen THUIS_SLEUTEL en THUIS_WACHTWOORD toe. Start daarna deze taak opnieuw."
+          elif gh release view "$V" >/dev/null 2>&1; then
+            echo "::notice::$V bestaat al. Verhoog versie.txt voor een nieuwe versie."
+          else
+            echo "bouwen=ja" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Installeer gereedschap
+        if: steps.klaar.outputs.bouwen == 'ja'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq default-jdk-headless aapt apksigner zipalign dalvik-exchange libandroid-23-java zip
+      - name: Bouw en onderteken
+        if: steps.klaar.outputs.bouwen == 'ja'
+        run: |
+          umask 077
+          printf '%s' "$SLEUTEL_B64" | base64 -di > "$RUNNER_TEMP/thuis.jks"
+          printf '%s\n' "$WACHTWOORD" > "$RUNNER_TEMP/wachtwoord.txt"
+          THUIS_SLEUTEL="$RUNNER_TEMP/thuis.jks" THUIS_WACHTWOORD_BESTAND="$RUNNER_TEMP/wachtwoord.txt" ./build.sh
+      - name: Zet de update klaar
+        if: steps.klaar.outputs.bouwen == 'ja'
+        env:
+          V: ${{ steps.klaar.outputs.versie }}
+        run: gh release create "$V" "update/Thuis-${V#v}.apk" --target "$GITHUB_SHA" --title "Thuis ${V#v}" --notes-file wijzigingen.txt
