@@ -149,5 +149,3 @@ document.addEventListener('input', (e) => { const k = e.target.dataset.look; if 
 let applyT = 0;
 document.addEventListener('change', (e) => { if (!e.target.dataset.look) return; save('cfg', cfg); e.target.blur(); setTimeout(() => { ui.drag = false; render(); }, 100); });
 const newLook = () => (cfg.looked || cfg.look ? '' : `<div class="banner soft" style="flex-wrap:wrap"><span style="flex:1 1 220px">Nieuw: kies een thema, zoals glas met een lamp of het weer als achtergrond</span><span style="display:flex;gap:8px"><button class="pill" ${act('lkoud')}>Nee</button><button class="pill main" ${act('tab', 'thema')}>Bekijk</button></span></div>`);
-
-start();

@@ -106,6 +106,7 @@ const BLOCKS = {
   stroom: ['Stroom', 2, 1, () => powerCard()],
   koffie: ['Koffie', 2, 1, () => { const c = coffee(); return c ? coffeeCard(c) : ''; }],
   warm: ['Verwarming', 2, 1, () => { const c = getClimate(); return c ? climateCard(c) : ''; }],
+  robot: ['Robotstofzuiger', 2, 1, () => vacCard()],
   lampen: ['Lampen per kamer', 2, 0, () => roomsCard()],
   tv: ['Televisie', 2, 0, () => { const t = getTv(); return t ? tvCard(t) : ''; }],
   xbox: ['Xbox', 4, 0, () => { const x = getXbox(); return x ? hero(x) : ''; }],

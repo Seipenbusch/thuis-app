@@ -1,5 +1,3 @@
-Vijf thema’s: Strak, Rookglas, Avondkamer, Muziek en Lucht
-Kies je eigen kleuren, achtergrond of foto
-Glaseffect met instelbare doorzichtigheid
-Menu aan de zijkant of zwevend, en blokken in elke breedte
-Bewaar eigen thema’s en gebruik ze op al je toestellen
+Robotstofzuiger: starten, pauzeren, terug naar het station en zuigkracht
+Laat de robot stofzuigen zodra je weggaat
+Ook te bedienen met je stem

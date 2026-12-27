@@ -75,12 +75,12 @@ SHEETS.weg = () => {
   return top2('Ik ga weg') + (o.length ? `<div class="banner"><span><b>Nog open</b><br>${o.map((i) => esc(name(i))).join(', ')}</span></div>` : '')
     + (l.length ? `<div>${l.map((q, n) => `<div class="lamp"><b><span style="font-weight:500">${esc(q.t)}</span> <span class="mu">${esc(q.d)}</span></b><button class="pill" ${act('offone', n)}>Uit</button></div>`).join('')}</div>` : '<p style="font-size:17px;font-weight:500">Alles staat uit. Fijne dag!</p>')
     + (warm ? `<label class="field">Verwarming, nu ${nl(at(cl).temperature)}°<select id="w-temp" data-c="cfg" data-v="awayTemp">${[[0, 'Laat staan'], ...[14, 15, 16, 17, 18].map((v) => [v, 'Zet op ' + v + '°'])].map(([v, t]) => `<option value="${v}" ${+cfg.awayTemp === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : '')
-    + `<button class="pill main" style="height:56px" ${act('leave')}>${main.length ? 'Alles uit' : 'Klaar'}</button>` + (l.some((q) => q.keep) ? '<p class="mu">Stekkers blijven aan, want daar kan een koelkast of router op zitten. Zet ze zo nodig zelf uit.</p>' : '')
+    + vacAway() + `<button class="pill main" style="height:56px" ${act('leave')}>${main.length ? 'Alles uit' : 'Klaar'}</button>` + (l.some((q) => q.keep) ? '<p class="mu">Stekkers blijven aan, want daar kan een koelkast of router op zitten. Zet ze zo nodig zelf uit.</p>' : '')
     + (holiday() ? '' : `<button class="pill" ${act('holiday')}>Langer weg? Zet de vakantiestand aan</button>`);
 };
 ACT.offone = (n) => { const q = stillOn()[n]; if (q) svc(...q.off); };
 function leaveNow() { for (const q of stillOn().filter((x) => !x.keep)) svc(...q.off); const c = getClimate(); if (+cfg.awayTemp && c && live(c) && at(c).temperature > +cfg.awayTemp) { save('warm', at(c).temperature); svc('climate', 'set_temperature', c, { temperature: +cfg.awayTemp }); } }
-ACT.leave = () => { if (cfg.sync.on) setSync('on', false); leaveNow(); closeSheet(); toast('Tot straks!'); };
+ACT.leave = () => { if (cfg.sync.on) setSync('on', false); leaveNow(); const v = cfg.awayVac && vacReady(); if (v) svc('vacuum', 'start', v); closeSheet(); toast(v ? 'Tot straks! De robot gaat stofzuigen' : 'Tot straks!'); };
 
 /* ---------- vakantiestand: draait in Home Assistant ---------- */
 function holidayAuto() {
