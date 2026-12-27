@@ -1,4 +1,3 @@
-Plex: posters zijn nu zichtbaar
-Plex: blader door je hele bibliotheek
-Plex: uitleg en een zoekknop als Home Assistant nog geen speler ziet
-Rustscherm: zwart tot de camera iemand ziet (bij Instellingen, Scherm)
+Koffiepagina: kies je koffie, sterkte en hoeveelheid
+Eerst de vraag of er een leeg kopje staat, dan pas zetten
+Je laatste keuze per koffie wordt onthouden

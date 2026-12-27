@@ -192,4 +192,3 @@ function followOut() {
   if (!online || document.hidden) return; const g = ui.tab === 'thuis' ? gridNow().map((q) => q.k) : []; if (g.includes('regen') || ui.tab === 'weer') loadRain(); if (g.includes('reis') || ui.tab === 'reis') loadBase(); if (g.includes('plex') || ['media', 'plex'].includes(ui.tab)) loadPlex();
 }
 
-start();

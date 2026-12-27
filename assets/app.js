@@ -132,7 +132,7 @@ async function svc(domain, service, ids, data) {
 }
 
 /* ---------- instellingen delen tussen tablet en telefoon ---------- */
-const SHARED = ['tv', 'xbox', 'spotify', 'climate', 'coffee', 'weather', 'power', 'imp', 'exp', 'gas', 'scenes', 'repo', 'act', 'cal', 'bell', 'cam', 'tflash', 'list', 'looks', 'vacuum', 'tvbox', 'tvhide', 'spotid'];
+const SHARED = ['tv', 'xbox', 'spotify', 'climate', 'coffee', 'weather', 'power', 'imp', 'exp', 'gas', 'scenes', 'repo', 'act', 'cal', 'bell', 'cam', 'tflash', 'list', 'looks', 'vacuum', 'tvbox', 'tvhide', 'spotid', 'brews'];
 async function syncCfg() {
   try {
     const r = await call('frontend/get_user_data', { key: 'thuis_app' }); const v = r && r.value;
@@ -461,7 +461,7 @@ window.onUpdate = (r) => { // {code,name,apk,notes} of {error}
 };
 
 /* ---------- beeld ---------- */
-const P = { thuis: 'M4 11l8-7 8 7v9H4zM10 20v-6h4v6', kamers: 'M8 3h8l3 9H5zM12 12v8M8 20h8', media: 'M3 5h18v12H3zM8 21h8M10 8.5v5l4.5-2.500z', energie: 'M13 3L5 14h6l-1 7 8-11h-6z', meer: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5' };
+const P = { koffie: 'M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 11h2a2 2 0 0 1 0 5h-2M8 3v3M12 3v3', thuis: 'M4 11l8-7 8 7v9H4zM10 20v-6h4v6', kamers: 'M8 3h8l3 9H5zM12 12v8M8 20h8', media: 'M3 5h18v12H3zM8 21h8M10 8.5v5l4.5-2.500z', energie: 'M13 3L5 14h6l-1 7 8-11h-6z', meer: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5' };
 const svg = (d, s = 24) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${d}"/></svg>`;
 const solid = (d) => `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="${d}"/></svg>`;
 const act = (a, v = '') => `data-a="${esc(a)}" data-v="${esc(v)}"`;
@@ -633,11 +633,11 @@ ${['morgen', 'melding'].includes(m.doe) ? '' : fld(m.doe === 'uit' ? 'Langzaam d
   }
 };
 const back = (t, l) => `<button class="back" ${act('tab', t)}>${svg('M15 5l-7 7 7 7', 20)}${l}</button>`;
-const TABS = [['thuis', 'Thuis'], ['kamers', 'Kamers'], ['media', 'Media'], ['energie', 'Energie'], ['meer', 'Meer']];
+const TABS = [['thuis', 'Thuis'], ['kamers', 'Kamers'], ['media', 'Media'], ['koffie', 'Koffie'], ['energie', 'Energie'], ['meer', 'Meer']];
 function view() {
   if (!tok) return `<div class="login"><form id="login"><div><h1 style="margin-bottom:8px">Thuis</h1><p class="mu">Vul het adres van je Home Assistant in. Daarna log je in op je eigen server.</p></div>${problem ? `<div class="banner soft">${esc(problem)}</div>` : ''}<label class="field">Adres<input id="adres" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="192.168.1.10:8123" value="${esc(home)}"></label><button class="pill main" type="submit">Verder naar inloggen</button></form></div>`;
   const now = new Date(), d = now.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
-  const nav = `<nav aria-label="Menu"><div class="clock"><strong>${now.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</strong><span>${esc(d[0].toUpperCase() + d.slice(1))}</span></div>${TABS.map(([k, t]) => `<button ${k === (['thuis', 'media'].includes(UP[ui.tab]) ? UP[ui.tab] : UP[ui.tab] ? 'meer' : ui.tab) ? 'aria-current="page"' : ''} ${act('tab', k)}>${svg(P[k])}${t === 'Media' && wide() ? 'Entertainment' : t === 'Meer' && wide() ? 'Instellingen' : t}</button>`).join('')}</nav>`;
+  const nav = `<nav aria-label="Menu"><div class="clock"><strong>${now.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</strong><span>${esc(d[0].toUpperCase() + d.slice(1))}</span></div>${TABS.filter(([k]) => k !== 'koffie' || !ready || coffee()).map(([k, t]) => `<button ${k === (['thuis', 'media'].includes(UP[ui.tab]) ? UP[ui.tab] : UP[ui.tab] ? 'meer' : ui.tab) ? 'aria-current="page"' : ''} ${act('tab', k)}>${svg(P[k])}${t === 'Media' && wide() ? 'Entertainment' : t === 'Meer' && wide() ? 'Instellingen' : t}</button>`).join('')}</nav>`;
   const bar = (!online && (!ready || offline()) ? `<div class="banner soft"><span>${esc(offline() && problem ? problem : 'Verbinden met Home Assistant')}</span>${offline() ? `<button class="pill" ${act('retry')}>Opnieuw</button>` : ''}</div>` : '') + (ui.update && ui.tab !== 'meer' ? `<div class="banner"><span>Versie ${esc(ui.update.name)} staat klaar</span><button class="pill" ${act('install')} ${ui.updating ? 'disabled' : ''}>${ui.updating ? 'Bezig' : 'Bijwerken'}</button></div>` : '');
   return `<div class="shell">${nav}<main><div class="page" data-k="${ui.tab}">${bar}${ready || ui.tab === 'meer' ? notes() + PAGES[ui.tab]() : ''}</div></main></div>${sheet()}`;
 }

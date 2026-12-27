@@ -18,7 +18,7 @@ h2{font-size:17px;line-height:1.3;font-weight:600}
 main{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:16px 20px 24px}
 main,.row{scrollbar-width:none}main::-webkit-scrollbar,.row::-webkit-scrollbar{display:none}
 .page{display:flex;flex-direction:column;gap:16px;max-width:1500px;margin:0 auto}
-nav{flex:none;height:76px;padding:6px 4px 10px;border-top:1px solid var(--ln);display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+nav{flex:none;height:76px;padding:6px 4px 10px;border-top:1px solid var(--ln);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:500;color:var(--mu)}
 nav button[aria-current=page]{color:var(--ink)}
 .clock{display:none}
@@ -213,3 +213,7 @@ html{background:var(--bg)}.scene body{background:transparent}
 .poster{width:116px}.poster .art,.plexart{aspect-ratio:2/3}.plexart{width:64px;flex:none;border-radius:10px;overflow:hidden}.posters{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px}.posters .th{width:auto}.in0 .poster{flex:none}
 .steps{margin:0;padding-left:22px;display:grid;gap:10px;line-height:1.45}.steps code{display:inline-block;margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--sf2);font-size:14px;user-select:all;-webkit-user-select:all;overflow-wrap:anywhere}
 #rust.slaap>*{display:none}
+.kmenu{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}.kd{align-items:center;text-align:center;gap:4px;padding:18px 12px;min-height:200px}.kd b{font-weight:500;font-size:16px;margin-top:6px}.kd .mu{font-size:13px;line-height:1.35}
+.kart{display:flex;justify-content:center;min-height:150px}.kstap{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:13px;color:var(--mu)}.kstap span{border-top:3px solid var(--sf2);padding-top:6px}.kstap .aan{border-color:var(--ink);color:var(--ink)}
+.kwarn{border-radius:14px;padding:12px 16px;background:var(--sf2);border-left:4px solid var(--sun);display:grid;gap:4px;font-weight:500}.kopt{display:grid;gap:8px}.kopt b{font-weight:500}.kopt .row{flex-wrap:wrap}
+@media(max-width:480px){.kmenu{grid-template-columns:1fr 1fr;gap:10px}}
