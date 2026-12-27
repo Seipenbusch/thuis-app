@@ -54,11 +54,11 @@ function appGrid(max, more) {
   const l = tvApps(), some = more && ui.allapps ? l : l.slice(0, max); if (!l.length) return `<button class="pill" ${act('tab', 'tvapps')}>Apps van je tv toevoegen</button>`;
   return `<div class="apps">${some.map(appBtn).join('')}</div>${more ? `<div class="fill">${l.length > max ? `<button class="pill" ${act('allapps')}>${ui.allapps ? 'Minder' : 'Alle ' + l.length + ' apps'}</button>` : ''}<button class="pill" ${act('tab', 'tvapps')}>Apps aanpassen</button></div>` : ''}`;
 }
-function tvCard(t, max, more) {
+function tvCard(t, max, more, h = 999) {
   const a = at(t), o = playerOn(t), src = (a.source_list || []).filter(isInput);
-  return `<section class="card"><div class="sb"><div><h2>Televisie</h2><p class="mu">${esc(o && ui.tvapp ? ui.tvapp + ' staat open' : stateText(t))}</p></div>${sw(o, 'power', t, 'Televisie aan of uit')}</div>${volRow(t, 'vol')}${max && live(t) ? appGrid(max, more) : ''}${o && remoteOf(t) ? `<button class="pill" ${act('sheet', 'remote')}>Afstandsbediening</button>` : ''}${o && src.length ? `<div class="fill">${src.slice(0, 12).map((n) => pill(n, n === a.source, 'src', t + '|' + n)).join('')}</div>` : ''}</section>`;
+  return `<section class="card"><div class="sb"><div><h2>Televisie</h2><p class="mu">${esc(o && ui.tvapp ? ui.tvapp + ' staat open' : stateText(t))}</p></div>${sw(o, 'power', t, 'Televisie aan of uit')}</div>${h < 180 ? '' : volRow(t, 'vol')}${max && live(t) ? appGrid(max, more) : ''}${h > 270 && o && remoteOf(t) ? `<button class="pill" ${act('sheet', 'remote')}>Afstandsbediening</button>` : ''}${h > 270 && o && src.length ? `<div class="fill">${src.slice(0, 12).map((n) => pill(n, n === a.source, 'src', t + '|' + n)).join('')}</div>` : ''}</section>`;
 }
-const tvTile = (t, w, h) => tvCard(t, h < 180 ? 0 : Math.max(2, Math.floor((w - 26) / 112)) * Math.max(1, Math.floor((h - (playerOn(t) ? 150 : 90)) / 80)), false);
+const tvTile = (t, w, h) => tvCard(t, h < 180 ? 0 : Math.max(2, Math.floor((w - 26) / 112)) * Math.max(0, Math.floor((h - (playerOn(t) ? 252 : 156)) / 80)), false, h);
 PAGES.tvapps = () => {
   const t = getTv(); if (!t) return back('media', 'Entertainment') + head('Apps op je tv') + '<section class="card"><p class="mu">Koppel eerst je tv in Home Assistant.</p></section>';
   const have = tvApps(), all = [...new Set([...allApps(), ...KNOWN.map(([n]) => n).filter((n) => !allApps().some((q) => sameApp(q, n)))])], out = all.filter((n) => !have.includes(n)).sort((a, b) => a.localeCompare(b, 'nl'));
@@ -80,7 +80,7 @@ document.addEventListener('submit', (e) => {
 /* ---------- Spotify: laatst afgespeeld ---------- */
 let recT = 0, recKey = null, recWait = 0;
 async function loadRecent() {
-  const s = getSpot(); if (!s || !live(s) || !can(s, 131072)) return; recT = Date.now();
+  const s = getSpot(); if (sp && online) { recT = Date.now(); try { ui.recent = await spRecent(); save('recent', ui.recent); return render(); } catch { /* dan via Home Assistant */ } } if (!s || !live(s) || !can(s, 131072)) return; recT = Date.now();
   try { const l = await browse(s, (c) => /recently_played/.test(c.media_content_type + c.media_content_id), 50), seen = new Set(); ui.recent = l.filter((g) => !seen.has(g.media_content_id) && seen.add(g.media_content_id)).slice(0, 24); save('recent', ui.recent); render(); } catch { recT = Date.now() - 240000; }
 }
 /* Spotify zet een nummer pas in de geschiedenis als het even heeft gespeeld of klaar is. */
@@ -92,7 +92,5 @@ function followSpot() {
 const myLists = () => { const u = load('listuse', {}); return [...(ui.lists || [])].sort((a, b) => (u[b.title] || 0) - (u[a.title] || 0)); };
 function recentTile(w, h) {
   const s = getSpot(), l = ui.recent || []; if (!s) return ''; const n = Math.max(1, Math.floor((h - 58) / 54));
-  return `<section class="card" style="gap:6px"><h2>Laatst afgespeeld</h2>${l.length ? `<div>${l.slice(0, n).map((g) => `<button class="rec" data-k="rec-${esc(g.media_content_id)}" ${act('start', JSON.stringify([s, g.media_content_type, g.media_content_id]))}><span class="art">${img(g.thumbnail)}</span><b>${esc(g.title)}</b></button>`).join('')}</div>` : '<p class="mu">Nog niets gevonden</p>'}</section>`;
+  return `<section class="card" style="gap:6px"><h2>Laatst afgespeeld</h2>${l.length ? `<div>${l.slice(0, n).map((g) => `<button class="rec" data-k="rec-${esc(g.media_content_id)}" ${act('start', JSON.stringify([s, g.media_content_type, g.media_content_id]))}><span class="art">${img(g.thumbnail)}</span><span class="cut"><b>${esc(g.title)}</b>${g.sub ? `<span class="mu">${esc(g.sub)}</span>` : ''}</span></button>`).join('')}</div>` : '<p class="mu">Nog niets gevonden</p>'}</section>`;
 }
-
-start();

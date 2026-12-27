@@ -41,11 +41,19 @@ final class Bron {
 
     static String tekst(String u) throws IOException { return new String(bytes(u, 1000000), "UTF-8"); }
 
+    private static boolean reis(String t) {
+        try {
+            org.json.JSONObject j = new org.json.JSONObject(t);
+            return j.length() == 4 && j.has("name") && j.has("destination") && j.optString("origin").equals("zone.home") && j.optString("region").equals("eu");
+        } catch (org.json.JSONException e) { return false; }
+    }
+
     /** Bewaart of verwijdert een automatisering, of maakt de boodschappenlijst, in Home Assistant. Geeft {code, tekst}. */
     static String[] automatisering(String methode, String basis, String pad, String inhoud, String sleutel) throws IOException {
         boolean regel = pad.matches("/api/config/automation/config/thuis_[0-9a-z]+") && (methode.equals("POST") || methode.equals("DELETE"));
         boolean lijst = methode.equals("POST") && (pad.equals("/api/config/config_entries/flow") && inhoud.equals("{\"handler\":\"shopping_list\"}")
-            || pad.matches("/api/config/config_entries/flow/[0-9a-zA-Z]+") && inhoud.equals("{}"));
+            || pad.equals("/api/config/config_entries/flow") && inhoud.equals("{\"handler\":\"waze_travel_time\"}")
+            || pad.matches("/api/config/config_entries/flow/[0-9a-zA-Z]+") && (inhoud.equals("{}") || reis(inhoud)));
         if (!regel && !lijst)
             throw new IOException("Niet toegestaan");
         HttpURLConnection c = (HttpURLConnection) new URL(basis + pad).openConnection();

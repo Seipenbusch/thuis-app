@@ -7,6 +7,7 @@ import android.media.ExifInterface;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.ServerSocket;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.PendingIntent;
@@ -49,6 +50,8 @@ import org.json.JSONObject;
 public final class Scherm extends Activity {
     private static final String APP = "file:///android_asset/index.html";
     private static final int SPRAAK = 7, FOTO = 8;
+    private String gewacht;                   // antwoord van Spotify dat binnenkwam terwijl de browser voor stond
+    private ServerSocket luister;
     private int boven = 0, onder = 0;         // kleur van de balken, 0 is wit of zwart
     private static WeakReference<Scherm> nu = new WeakReference<Scherm>(null);
     private WebView web;
@@ -81,7 +84,7 @@ public final class Scherm extends Activity {
 
     private void open(String staart) { terug = null; eigen = true; web.loadUrl(APP + staart); }
 
-    @Override protected void onResume() { super.onResume(); web.onResume(); balken(); voor = true; wifi(wakker); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); balken(); voor = true; wifi(wakker); if (gewacht != null && eigen) { web.evaluateJavascript(gewacht, null); gewacht = null; } }
     @Override protected void onPause() { web.onPause(); voor = false; wifi(false); super.onPause(); }
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) balken(); }
@@ -208,6 +211,44 @@ public final class Scherm extends Activity {
         @JavascriptInterface public void bars(final boolean d) {
             if (!eigen) return;
             runOnUiThread(new Runnable() { @Override public void run() { donker = d; balken(); } });
+        }
+
+        /** Haalt gegevens op bij Buienradar of Spotify. */
+        @JavascriptInterface public void web(final String id, final String u, final String inhoud, final String sleutel) {
+            if (!eigen) return;
+            new Thread() {
+                @Override public void run() {
+                    String[] r;
+                    try { r = Web.haal(u, inhoud, sleutel); } catch (Exception e) { r = new String[] { "0", "" }; }
+                    final String js = "window.onWeb&&onWeb(" + JSONObject.quote(id) + "," + r[0] + "," + JSONObject.quote(r[1]) + ")";
+                    runOnUiThread(new Runnable() { @Override public void run() { if (eigen && !isDestroyed()) web.evaluateJavascript(js, null); } });
+                }
+            }.start();
+        }
+
+        /** Opent de aanmelding van Spotify in de browser en vangt het antwoord op. */
+        @JavascriptInterface public void spotify(final String u) {
+            if (!eigen || !u.startsWith("https://accounts.spotify.com/authorize?")) return;
+            new Thread() {
+                @Override public void run() {
+                    String q = "", fout = null;
+                    try {
+                        ServerSocket oud = luister;
+                        if (oud != null) oud.close();
+                        final ServerSocket s = Web.luister();
+                        luister = s;
+                        runOnUiThread(new Runnable() { @Override public void run() {
+                            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); }
+                            catch (Exception e) { Toast.makeText(Scherm.this, "Er is geen browser op dit toestel", Toast.LENGTH_LONG).show(); try { s.close(); } catch (IOException x) { /* al dicht */ } }
+                        } });
+                        q = Web.wachtOpInloggen(s);
+                    } catch (java.net.SocketTimeoutException e) { fout = "Het aanmelden duurde te lang. Probeer het opnieuw."; }
+                    catch (java.net.BindException e) { fout = "Aanmelden lukt nu niet. Sluit de app en probeer het opnieuw."; }
+                    catch (IOException e) { return; } // een nieuwe poging of geen browser
+                    final String js = "window.onSpotify&&onSpotify(" + JSONObject.quote(q) + "," + (fout == null ? "null" : JSONObject.quote(fout)) + ")";
+                    runOnUiThread(new Runnable() { @Override public void run() { if (isDestroyed()) return; if (voor && eigen) web.evaluateJavascript(js, null); else gewacht = js; } });
+                }
+            }.start();
         }
 
         /** Vraagt de tv in het eigen netwerk naar zijn apps, of opent er een. */
