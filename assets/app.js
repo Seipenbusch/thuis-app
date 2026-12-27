@@ -11,7 +11,7 @@ let home = load('url', ''), away = load('url2', ''), url = home, tok = load('tok
 let ws = null, seq = 1, wait = {}, online = false, ready = false, retry = 0, problem = '', heard = 0, offSince = Date.now(), pinged = 0, busyConnect = false;
 let drops = load('drops', []), subs = {};
 let S = {}, E = {}, D = {}, A = {}, prefs = null;
-const cfg = Object.assign({ tv: '', xbox: '', spotify: '', climate: '', coffee: '', weather: '', power: '', imp: [], exp: [], gas: [], act: {}, scenes: [], theme: 'auto', awake: false, repo: '', sync: { on: false, room: '', bri: 0 }, awayTemp: 0, widget: ['uit'], list: '', home: [], cal: '', bell: '', cam: '', rest: null, nightdim: true, tflash: '' }, load('cfg', {}));
+const cfg = Object.assign({ tv: '', xbox: '', spotify: '', climate: '', coffee: '', weather: '', power: '', imp: [], exp: [], gas: [], act: {}, scenes: [], theme: 'auto', awake: false, repo: '', sync: { on: false, room: '', bri: 0 }, awayTemp: 0, widget: ['uit'], list: '', home: [], look: null, looks: [], looked: false, cal: '', bell: '', cam: '', rest: null, nightdim: true, tflash: '' }, load('cfg', {}));
 const ui = { tab: 'thuis', room: null, range: 'dag', bar: null, gasBar: null, drag: false, update: null, updating: false, checked: '', games: null, lists: load('lists', null), stats: {}, confirmLogout: false };
 if (cfg.hdmi) { cfg.act = { Gamen: { input: 'src:' + cfg.hdmi }, ...cfg.act }; delete cfg.hdmi; save('cfg', cfg); }
 let cfgStamp = load('cfgStamp', 0);
@@ -132,7 +132,7 @@ async function svc(domain, service, ids, data) {
 }
 
 /* ---------- instellingen delen tussen tablet en telefoon ---------- */
-const SHARED = ['tv', 'xbox', 'spotify', 'climate', 'coffee', 'weather', 'power', 'imp', 'exp', 'gas', 'scenes', 'repo', 'act', 'cal', 'bell', 'cam', 'tflash', 'list'];
+const SHARED = ['tv', 'xbox', 'spotify', 'climate', 'coffee', 'weather', 'power', 'imp', 'exp', 'gas', 'scenes', 'repo', 'act', 'cal', 'bell', 'cam', 'tflash', 'list', 'looks'];
 async function syncCfg() {
   try {
     const r = await call('frontend/get_user_data', { key: 'thuis_app' }); const v = r && r.value;
@@ -487,6 +487,7 @@ const status = () => { const n = lights().filter(on).length; return n === 0 ? 'A
 const stateText = (i) => (!live(i) ? 'Niet bereikbaar' : playerOn(i) ? (i === getXbox() ? xboxGame(i).t : at(i).media_title) || at(i).source || at(i).app_name || 'Aan' : 'Uit');
 
 function climateCard(i) {
+  if (look().dial && live(i)) return dialCard(i);
   const a = at(i), t = a.temperature; if (!live(i)) return `<section class="card"><div><h2>${esc(name(i))}</h2><p class="mu">Niet bereikbaar</p></div></section>`;
   return `<section class="card" style="justify-content:space-between"><div><h2>${esc(ids('climate').length > 1 ? name(i) : 'Verwarming')}</h2><p class="mu">${a.current_temperature != null ? 'Nu ' + nl(a.current_temperature) + '°' : ''}${S[i].state === 'off' ? ', staat uit' : ''}</p></div><div class="sb"><button class="rnd" aria-label="Lager" ${act('temp', i + '|-1')} ${t == null ? 'disabled' : ''}>−</button><span class="big">${t == null ? '–' : nl(t) + '°'}</span><button class="rnd" aria-label="Hoger" ${act('temp', i + '|1')} ${t == null ? 'disabled' : ''}>+</button></div></section>`;
 }
@@ -560,7 +561,7 @@ const PAGES = {
     const first = (n) => (n === 'Goedemorgen' && h >= 5 && h < 12) || (n === 'Welterusten' && late);
     const sc = Object.keys(RUN).filter((n) => n !== 'Gamen' || x).filter((n) => n !== 'Film' || t).filter((n) => n !== 'Goedemorgen' || h < 12 || cfg.act.Goedemorgen).filter((n) => n !== 'Welterusten' || late || cfg.act.Welterusten).sort((p, q) => first(q) - first(p));
     return head(h < 6 ? 'Goedenacht' : h < 12 ? 'Goedemorgen' : h < 18 ? 'Goedemiddag' : 'Goedenavond', `<span class="hd"><span class="mu">${status()}</span><button class="rnd" aria-label="Timer" ${act('sheet', 'timer')}>${svg(XI.timer, 22)}</button><button class="rnd" aria-label="Praat of typ een opdracht" ${act('sheet', 'praat')}>${svg(XI.mic, 22)}</button></span>`)
-      + holidayBar() + timerRow()
+      + newLook() + holidayBar() + timerRow()
       + `<div class="row" data-k="sc">${ui.edit ? cfg.scenes.map((q) => `<button class="pill" aria-label="Verwijder scène ${esc(q.n)}" ${act('delscene', q.n)}>${esc(q.n)} <b style="margin-left:8px">×</b></button>`).join('') + `<button class="pill main" ${act('edit')}>Klaar</button>` : cfg.scenes.map((q) => pill(q.n, 0, 'saved', q.n)).join('') + sc.map((n) => pill(n, 0, 'run', n)).join('') + pill('Ik ga weg', 0, 'sheet', 'weg') + `<button class="pill ghost" ${act('newscene')}>+ Scène</button>${cfg.scenes.length ? `<button class="pill ghost" ${act('edit')}>Verwijderen</button>` : ''}`}</div>`
       + homeGrid();
   },
@@ -610,9 +611,9 @@ ${d.length ? `<section class="card" style="gap:0"><h2 style="margin-bottom:8px">
     const v = N ? ver() : null, m = ready ? meters() : {}, opt = (k, l, auto) => `<select id="c-${k}" data-c="cfg" data-v="${k}"><option value="">Automatisch${auto ? ': ' + esc(name(auto)) : ''}</option>${l.map((i) => `<option value="${esc(i)}" ${[].concat(cfg[k]).includes(i) ? 'selected' : ''}>${esc(name(i))}</option>`).join('')}${['tv', 'xbox', 'spotify', 'climate', 'coffee', 'weather'].includes(k) ? `<option value="-" ${cfg[k] === '-' ? 'selected' : ''}>Niet tonen</option>` : ''}</select>`;
     const fld = (t, h) => `<label class="field">${t}${h}</label>`, pl = players(), kwh = sensors('energy'), t = getTv();
     return head('Instellingen') + `<div class="grid g2 top"><div class="col">
-${ready ? `<section class="card" style="gap:0;padding-block:8px"><button class="link" ${act('tab', 'autos')}><span><b>Automatiseringen</b><span class="mu">Lampen op tijd, bij zonsondergang of beweging</span></span>${svg('M9 5l7 7-7 7', 20)}</button><button class="link" ${act('tab', 'acts')}><span><b>Scènes instellen</b><span class="mu">Goedemorgen, Welterusten, Film en Gamen</span></span>${svg('M9 5l7 7-7 7', 20)}</button><button class="link" ${act('tab', 'indeling')}><span><b>Thuisscherm indelen</b><span class="mu">Kies wat je ziet en in welke volgorde</span></span>${svg('M9 5l7 7-7 7', 20)}</button>${N && N.widget ? `<button class="link" ${act('tab', 'widget')}><span><b>Widget</b><span class="mu">Knoppen op het beginscherm van je telefoon</span></span>${svg('M9 5l7 7-7 7', 20)}</button>` : ''}</section>` : ''}
+${ready ? `<section class="card" style="gap:0;padding-block:8px"><button class="link" ${act('tab', 'autos')}><span><b>Automatiseringen</b><span class="mu">Lampen op tijd, bij zonsondergang of beweging</span></span>${svg('M9 5l7 7-7 7', 20)}</button><button class="link" ${act('tab', 'acts')}><span><b>Scènes instellen</b><span class="mu">Goedemorgen, Welterusten, Film en Gamen</span></span>${svg('M9 5l7 7-7 7', 20)}</button><button class="link" ${act('tab', 'thema')}><span><b>Thema</b><span class="mu">Kleuren, achtergrond, glas en menu</span></span>${svg('M9 5l7 7-7 7', 20)}</button><button class="link" ${act('tab', 'indeling')}><span><b>Thuisscherm indelen</b><span class="mu">Kies wat je ziet en in welke volgorde</span></span>${svg('M9 5l7 7-7 7', 20)}</button>${N && N.widget ? `<button class="link" ${act('tab', 'widget')}><span><b>Widget</b><span class="mu">Knoppen op het beginscherm van je telefoon</span></span>${svg('M9 5l7 7-7 7', 20)}</button>` : ''}</section>` : ''}
 <section class="card"><div><h2>Updates</h2><p class="mu">${v ? 'Versie ' + esc(v.name) : 'Alleen in de Android-app'}${ui.checked ? '. ' + esc(ui.checked) : ''}</p></div>${ui.update && ui.update.notes ? `<p style="font-size:15px;white-space:pre-line">${esc(ui.update.notes)}</p>` : ''}<div style="display:flex;gap:8px;flex-wrap:wrap">${ui.update ? `<button class="pill main" ${act('install')} ${ui.updating ? 'disabled' : ''}>${ui.updating ? 'Bezig met downloaden' : 'Bijwerken'}</button>` : ''}<button class="pill" ${act('check')}>Zoek naar update</button></div>${fld('Andere GitHub-repo voor updates (optioneel)', `<input id="c-repo" data-c="cfg" data-v="repo" value="${esc(cfg.repo)}" placeholder="${REPO}" autocapitalize="off" autocomplete="off" spellcheck="false">`)}<p class="mu">De app zoekt zelf naar updates op GitHub en in de map www/thuis van je Home Assistant.</p></section>
-<section class="card"><h2>Scherm</h2>${fld('Kleur', `<select id="c-theme" data-c="cfg" data-v="theme">${[['auto', 'Donker na zonsondergang'], ['licht', 'Altijd licht'], ['donker', 'Altijd donker']].map(([k, n]) => `<option value="${k}" ${cfg.theme === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}${N ? `<div class="sb"><div><b style="font-weight:500">Scherm aan houden</b><p class="mu">Handig voor een vaste tablet</p></div>${sw(cfg.awake, 'awake', '', 'Scherm aan houden')}</div>` : ''}${restSettings(fld)}</section>
+<section class="card"><h2>Scherm</h2>${N ? `<div class="sb"><div><b style="font-weight:500">Scherm aan houden</b><p class="mu">Handig voor een vaste tablet</p></div>${sw(cfg.awake, 'awake', '', 'Scherm aan houden')}</div>` : ''}${restSettings(fld)}</section>
 <section class="card"><div><h2>Home Assistant</h2><p class="mu">${esc(url)}, ${online ? 'verbonden' : 'geen verbinding'}</p></div>${fld('Adres buitenshuis (optioneel)', `<input id="c-url2" data-c="url2" value="${esc(away)}" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Bijvoorbeeld je Tailscale-adres">`)}${drops.length ? `<div><b style="font-weight:500">Laatste onderbrekingen</b>${drops.slice(0, 5).map((q) => `<p class="mu">${esc(new Date(q.t).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}${q.d ? ', ' + Math.max(1, Math.round(q.d / 1000)) + ' sec' : ''}. ${esc(q.why)}</p>`).join('')}</div>` : ''}<button class="pill" ${act('logout')}>${ui.confirmLogout ? 'Tik nog een keer om uit te loggen' : 'Log uit'}</button></section></div>
 <div class="col">${ready ? `<section class="card"><h2>Apparaten</h2>${fld('Televisie', opt('tv', pl, cfg.tv ? '' : t))}${fld('Xbox', opt('xbox', pl, cfg.xbox ? '' : getXbox()))}${getXbox() ? xboxInfo() : ''}${fld('Spotify', opt('spotify', pl, cfg.spotify ? '' : getSpot()))}${fld('Verwarming op het beginscherm', opt('climate', ids('climate'), cfg.climate ? '' : getClimate()))}${fld('Koffieapparaat', opt('coffee', [], ''))}${fld('Weer', opt('weather', ids('weather'), cfg.weather ? '' : getWeather()))}${moreDevices(fld)}</section>
 <section class="card"><div><h2>Slimme meter</h2><p class="mu">Laat op automatisch staan als de energiepagina klopt.</p></div>${fld('Vermogen nu', opt('power', sensors('power'), cfg.power ? '' : m.power))}${fld('Verbruik', opt('imp', kwh, cfg.imp.length ? '' : m.imp[0]))}${fld('Teruglevering', opt('exp', kwh, cfg.exp.length ? '' : m.exp[0]))}${fld('Gas', opt('gas', sensors('gas'), cfg.gas.length ? '' : m.gas[0]))}</section>` : ''}</div></div>`;
@@ -682,11 +683,10 @@ function morph(a, b) {
 let themed = '';
 function render() {
   if (ui.drag) return;
-  const sun = S['sun.sun'], h = new Date().getHours(), t = cfg.theme !== 'auto' ? cfg.theme : (sun ? sun.state === 'below_horizon' : h < 7 || h >= 20) ? 'donker' : 'licht';
-  if (t !== themed) { themed = t; document.documentElement.dataset.theme = t; if (N) N.bars(t === 'donker'); }
+  applyLook();
   const n = document.createElement('div'); n.id = 'app';
   try { n.innerHTML = view(); } catch (e) { console.error(e); n.innerHTML = `<div class="login"><div class="card"><h2>Er ging iets mis</h2><p class="mu">${esc(e.message)}</p><button class="pill" ${act('tab', 'meer')}>Naar instellingen</button></div></div>`; }
-  morph($('#app'), n);
+  morph($('#app'), n); placeLamp();
 }
 let rt = null;
 function soon() { if (!rt) rt = setTimeout(() => { rt = null; render(); extras(); followArt(); followList(); pushWidget(); if (online && ready && getWeather() !== followed) followWeather(); }, 80); }
@@ -762,7 +762,7 @@ document.addEventListener('error', (e) => { if (e.target.nodeName === 'IMG') { b
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { retry = 0; broken.clear(); if (!online) { offSince = Date.now(); connect(); } else { heard = 0; pulse(); } render(); loadStats(); } });
 addEventListener('resize', render);
 addEventListener('online', () => { retry = 0; if (!online) { if (ws) drop('Ander netwerk'); connect(); } });
-const UP = { widget: 'meer', auto: 'autos', autos: 'meer', acts: 'meer', weer: 'thuis', agenda: 'thuis', lijst: 'thuis', indeling: 'meer' };
+const UP = { widget: 'meer', auto: 'autos', autos: 'meer', acts: 'meer', weer: 'thuis', agenda: 'thuis', lijst: 'thuis', indeling: 'meer', thema: 'meer' };
 window.onBack = () => { if (ui.sheet) { closeSheet(); return true; } if (tok && ui.tab !== 'thuis') { ACT.tab(UP[ui.tab] || 'thuis'); return true; } return false; };
 setInterval(() => { if (!document.hidden) { render(); if (online && (ui.tab === 'energie' || ui.tab === 'thuis')) loadStats(); } }, 10000);
 setInterval(() => check(false), 6 * 3600e3);

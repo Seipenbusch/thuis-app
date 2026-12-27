@@ -108,7 +108,9 @@ const BLOCKS = {
   warm: ['Verwarming', 2, 1, () => { const c = getClimate(); return c ? climateCard(c) : ''; }],
   lampen: ['Lampen per kamer', 2, 0, () => roomsCard()],
   tv: ['Televisie', 2, 0, () => { const t = getTv(); return t ? tvCard(t) : ''; }],
-  xbox: ['Xbox', 4, 0, () => { const x = getXbox(); return x ? hero(x) : ''; }]
+  xbox: ['Xbox', 4, 0, () => { const x = getXbox(); return x ? hero(x) : ''; }],
+  ruimte: ['Ruimte met lamp', 2, 0, () => lampBlock()],
+  klok: ['Grote klok', 2, 0, () => clockBlock()]
 };
 const layout = () => { const l = (cfg.home || []).filter((q) => BLOCKS[q.k]); return [...l, ...Object.keys(BLOCKS).filter((k) => !l.some((q) => q.k === k)).map((k) => ({ k, on: !!BLOCKS[k][2] }))]; };
 /* Vult rijen van zes en rekt de laatste blokken op, zodat er geen gaten vallen. */
@@ -120,14 +122,14 @@ function packRows(l) {
   return rows.flat();
 }
 function homeGrid() {
-  const o = layout().filter((q) => q.on).map((q) => q.k), l = packRows(o.map((k) => ({ k, n: BLOCKS[k][1], h: BLOCKS[k][3](o) })).filter((q) => q.h));
+  const y = layout().filter((q) => q.on), o = y.map((q) => q.k), l = packRows(y.map(({ k, n }) => ({ k, n: n || BLOCKS[k][1], h: BLOCKS[k][3](o) })).filter((q) => q.h));
   if (!l.length) return `<section class="card"><h2>Je thuisscherm is leeg</h2><p class="mu">Kies welke blokken je wilt zien. Apparaten koppel je in Home Assistant.</p><button class="pill main" ${act('tab', 'indeling')}>Thuisscherm indelen</button></section>`;
   return `<div class="six">${l.map((q) => `<div data-k="b-${q.k}" style="--n:${q.n};display:grid">${q.h}</div>`).join('')}</div>`;
 }
 const saveHome = (l) => { cfg.home = l; save('cfg', cfg); render(); };
-ACT.blokaan = (k) => saveHome(layout().map((q) => (q.k === k ? { k, on: !q.on } : q)));
+ACT.blokaan = (k) => saveHome(layout().map((q) => (q.k === k ? { ...q, on: !q.on } : q)));
 ACT.blok = (v) => { const [k, d] = split(v), l = layout(), i = l.findIndex((q) => q.k === k), j = i + +d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; saveHome(l); };
+const WIDTH = { 2: 'Smal', 3: 'Half', 4: 'Breed', 6: 'Vol' };
+ACT.blokn = (k) => saveHome(layout().map((q) => (q.k === k ? { ...q, n: { 2: 3, 3: 4, 4: 6, 6: 2 }[q.n || BLOCKS[k][1]] } : q)));
 ACT.blokreset = () => saveHome([]);
-PAGES.indeling = () => { const l = layout(); return back('meer', 'Instellingen') + head('Thuisscherm indelen') + `<section class="card" style="gap:0;padding-block:8px">${l.map((q, i) => { const n = BLOCKS[q.k][0]; return `<div class="ord" data-k="o-${q.k}"><b>${n}</b><button class="rnd" aria-label="${n} omhoog" ${act('blok', q.k + '|-1')} ${i ? '' : 'disabled'}>${svg(XI.up, 20)}</button><button class="rnd" aria-label="${n} omlaag" ${act('blok', q.k + '|1')} ${i < l.length - 1 ? '' : 'disabled'}>${svg(XI.down, 20)}</button>${sw(q.on, 'blokaan', q.k, n + ' tonen')}</div>`; }).join('')}</section><p class="mu">Dit geldt alleen voor dit toestel, dus je tablet en telefoon mogen verschillen. Staan weer en agenda allebei aan, dan delen ze één blok.</p><button class="pill" ${act('blokreset')}>Zet de standaard terug</button>`; };
-
-start();
+PAGES.indeling = () => { const l = layout(); return back('meer', 'Instellingen') + head('Thuisscherm indelen') + `<section class="card" style="gap:0;padding-block:8px">${l.map((q, i) => { const n = BLOCKS[q.k][0]; return `<div class="ord" data-k="o-${q.k}"><b>${n}</b><button class="pill only-wide" aria-label="${n}, breedte ${WIDTH[q.n || BLOCKS[q.k][1]]}" ${act('blokn', q.k)}>${WIDTH[q.n || BLOCKS[q.k][1]]}</button><button class="rnd" aria-label="${n} omhoog" ${act('blok', q.k + '|-1')} ${i ? '' : 'disabled'}>${svg(XI.up, 20)}</button><button class="rnd" aria-label="${n} omlaag" ${act('blok', q.k + '|1')} ${i < l.length - 1 ? '' : 'disabled'}>${svg(XI.down, 20)}</button>${sw(q.on, 'blokaan', q.k, n + ' tonen')}</div>`; }).join('')}</section><p class="mu">Dit geldt alleen voor dit toestel, dus je tablet en telefoon mogen verschillen. Staan weer en agenda allebei aan, dan delen ze één blok. Blokken rekken mee als er in een rij ruimte over is.</p><button class="pill" ${act('blokreset')}>Zet de standaard terug</button>`; };

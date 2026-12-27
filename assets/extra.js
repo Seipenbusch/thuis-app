@@ -205,8 +205,8 @@ function restDraw() {
   morph(e, h); if (N && N.bright) N.bright(night ? 0.02 : -1);
 }
 window.nightIcon = (c, t) => night(c, t);
-function restOn() { if (resting || !tok || !ready || ui.sheet) return; resting = true; $('#rust').hidden = false; document.documentElement.classList.add('rust'); if (N) N.bars(true); restDraw(); }
-function restOff() { touched = Date.now(); if (!resting) return; resting = false; $('#rust').hidden = true; if (N) { if (N.bright) N.bright(-1); N.bars(themed === 'donker'); } }
+function restOn() { if (resting || !tok || !ready || ui.sheet) return; resting = true; $('#rust').hidden = false; document.documentElement.classList.add('rust'); if (N) { N.bars(true); if (N.tint) N.tint('#000000', '#000000'); } restDraw(); }
+function restOff() { touched = Date.now(); if (!resting) return; resting = false; $('#rust').hidden = true; if (N) { if (N.bright) N.bright(-1); } bgKey = ''; applyLook(); }
 for (const n of ['pointerdown', 'keydown', 'input']) document.addEventListener(n, () => { touched = Date.now(); }, true);
 $('#rust').addEventListener('click', (e) => { e.stopPropagation(); restOff(); });
 setInterval(() => { shift += 0.02; const m = restMin(); if (resting) restDraw(); else if (m && !document.hidden && Date.now() - touched > m * 60000 && !/^(INPUT|SELECT)$/.test((document.activeElement || {}).nodeName)) restOn(); }, 2000);

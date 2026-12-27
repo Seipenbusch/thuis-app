@@ -1,5 +1,12 @@
 package nl.thuis.bediening;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
+import android.media.ExifInterface;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.PendingIntent;
@@ -41,7 +48,8 @@ import org.json.JSONObject;
 /** Het enige scherm: toont de app uit assets en, alleen tijdens inloggen, de pagina van Home Assistant. */
 public final class Scherm extends Activity {
     private static final String APP = "file:///android_asset/index.html";
-    private static final int SPRAAK = 7;
+    private static final int SPRAAK = 7, FOTO = 8;
+    private int boven = 0, onder = 0;         // kleur van de balken, 0 is wit of zwart
     private static WeakReference<Scherm> nu = new WeakReference<Scherm>(null);
     private WebView web;
     private volatile boolean eigen = false;   // staat onze eigen pagina open?
@@ -87,9 +95,9 @@ public final class Scherm extends Activity {
 
     private void balken() {
         int kleur = Color.parseColor(donker ? "#111111" : "#FFFFFF");
-        getWindow().getDecorView().setBackgroundColor(kleur);
-        getWindow().setStatusBarColor(kleur);
-        getWindow().setNavigationBarColor(kleur);
+        getWindow().getDecorView().setBackgroundColor(boven == 0 ? kleur : boven);
+        getWindow().setStatusBarColor(boven == 0 ? kleur : boven);
+        getWindow().setNavigationBarColor(onder == 0 ? kleur : onder);
         int v = donker ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10; // lichte navigatiebalk
         if (wakker) v |= View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
         getWindow().getDecorView().setSystemUiVisibility(v);
@@ -111,6 +119,7 @@ public final class Scherm extends Activity {
 
     @Override protected void onActivityResult(int vraag, int uitkomst, Intent i) {
         super.onActivityResult(vraag, uitkomst, i);
+        if (vraag == FOTO) { if (uitkomst == RESULT_OK && i != null && i.getData() != null) foto(i.getData()); else fotoKlaar("", null); return; }
         if (vraag != SPRAAK || uitkomst != RESULT_OK || i == null) return;
         ArrayList<String> l = i.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
         if (l != null && !l.isEmpty()) spraak(l.get(0), null);
@@ -118,6 +127,49 @@ public final class Scherm extends Activity {
 
     private void spraak(String tekst, String fout) {
         if (eigen && !isDestroyed()) web.evaluateJavascript("window.onSpeech&&onSpeech(" + (tekst == null ? "null" : JSONObject.quote(tekst)) + "," + (fout == null ? "null" : JSONObject.quote(fout)) + ")", null);
+    }
+
+    /** Verkleint een gekozen foto tot hoogstens 1600 pixels en zet hem rechtop. */
+    private void foto(final Uri u) {
+        new Thread() {
+            @Override public void run() {
+                String d = "", fout = null;
+                try {
+                    BitmapFactory.Options o = new BitmapFactory.Options();
+                    o.inJustDecodeBounds = true;
+                    InputStream in = getContentResolver().openInputStream(u);
+                    try { BitmapFactory.decodeStream(in, null, o); } finally { in.close(); }
+                    int groot = Math.max(o.outWidth, o.outHeight);
+                    if (groot <= 0) throw new IOException("Geen afbeelding");
+                    o.inJustDecodeBounds = false;
+                    o.inSampleSize = 1;
+                    while (groot / (o.inSampleSize * 2) >= 1600) o.inSampleSize *= 2;
+                    in = getContentResolver().openInputStream(u);
+                    Bitmap b;
+                    try { b = BitmapFactory.decodeStream(in, null, o); } finally { in.close(); }
+                    int stand = 1;
+                    in = getContentResolver().openInputStream(u);
+                    try { stand = ExifInterface.class.getConstructor(InputStream.class).newInstance(in).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1); }
+                    catch (Exception e) { /* geen draaiing bekend */ } finally { in.close(); }
+                    float schaal = Math.min(1f, 1600f / Math.max(b.getWidth(), b.getHeight()));
+                    Matrix m = new Matrix();
+                    m.postScale(schaal, schaal);
+                    m.postRotate(stand == 6 ? 90 : stand == 3 ? 180 : stand == 8 ? 270 : 0);
+                    b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+                    ByteArrayOutputStream uit = new ByteArrayOutputStream();
+                    b.compress(Bitmap.CompressFormat.JPEG, 78, uit);
+                    d = "data:image/jpeg;base64," + Base64.encodeToString(uit.toByteArray(), Base64.NO_WRAP);
+                } catch (Exception e) { fout = "Deze foto kan niet worden geopend"; }
+                catch (OutOfMemoryError e) { fout = "Deze foto is te groot"; }
+                fotoKlaar(d, fout);
+            }
+        }.start();
+    }
+
+    private void fotoKlaar(final String d, final String fout) {
+        runOnUiThread(new Runnable() { @Override public void run() {
+            if (eigen && !isDestroyed()) web.evaluateJavascript("window.onPhoto&&onPhoto(" + JSONObject.quote(d) + "," + (fout == null ? "null" : JSONObject.quote(fout)) + ")", null);
+        } });
     }
 
     private void meld(final JSONObject j) {
@@ -156,6 +208,19 @@ public final class Scherm extends Activity {
         @JavascriptInterface public void bars(final boolean d) {
             if (!eigen) return;
             runOnUiThread(new Runnable() { @Override public void run() { donker = d; balken(); } });
+        }
+
+        @JavascriptInterface public void tint(final String b, final String o) {
+            if (!eigen || !b.matches("#[0-9a-fA-F]{6}") || !o.matches("#[0-9a-fA-F]{6}")) return;
+            runOnUiThread(new Runnable() { @Override public void run() { boven = Color.parseColor(b); onder = Color.parseColor(o); balken(); } });
+        }
+
+        @JavascriptInterface public void photo() {
+            if (!eigen) return;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), FOTO); }
+                catch (Exception e) { fotoKlaar("", "Er is geen app om een foto te kiezen"); }
+            } });
         }
 
         @JavascriptInterface public void awake(final boolean a) {
