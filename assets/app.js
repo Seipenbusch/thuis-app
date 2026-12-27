@@ -132,7 +132,7 @@ async function svc(domain, service, ids, data) {
 }
 
 /* ---------- instellingen delen tussen tablet en telefoon ---------- */
-const SHARED = ['tv', 'xbox', 'spotify', 'climate', 'coffee', 'weather', 'power', 'imp', 'exp', 'gas', 'scenes', 'repo', 'act', 'cal', 'bell', 'cam', 'tflash', 'list', 'looks', 'vacuum', 'tvbox', 'tvhide', 'spotid', 'brews'];
+const SHARED = ['tv', 'xbox', 'spotify', 'climate', 'coffee', 'weather', 'power', 'imp', 'exp', 'gas', 'scenes', 'repo', 'act', 'cal', 'bell', 'cam', 'tflash', 'list', 'looks', 'vacuum', 'tvbox', 'tvhide', 'spotid', 'brews', 'kfav'];
 async function syncCfg() {
   try {
     const r = await call('frontend/get_user_data', { key: 'thuis_app' }); const v = r && r.value;
@@ -211,7 +211,7 @@ async function spotWake(speaker) {
   const s = getSpot(); if (!s || !live(s)) { toast('Spotify is niet bereikbaar'); return false; }
   if (!at(s).supported_features) { toast(cannot(s)); return false; }
   const l = at(s).source_list || [], last = load('speaker', ''), to = speaker && l.includes(speaker) ? speaker : spotReady(s) ? '' : l.includes(last) ? last : l.length === 1 ? l[0] : '';
-  if (!to) { if (spotReady(s)) { if (speaker) toast(speaker + ' is nu niet beschikbaar'); return true; } toast(l.length ? 'Kies eerst een speaker bij Entertainment' : 'Geen speaker gevonden. Open Spotify op je telefoon of speaker en tik op Zoek speakers.'); return false; }
+  if (!to) { if (spotReady(s)) { if (speaker) toast(speaker + ' is nu niet beschikbaar'); return true; } toast(l.length ? 'Kies eerst een speaker bij Media, Muziek' : 'Geen speaker gevonden. Open Spotify op je telefoon of speaker en tik op Zoek speakers.'); return false; }
   if (at(s).source === to && spotReady(s)) return true;
   await svc('media_player', 'select_source', s, { source: to }); save('speaker', to);
   for (let n = 0; n < 24 && !(spotReady(s) && at(s).source === to); n++) await nap(350);
@@ -561,14 +561,7 @@ ${d.length ? `<section class="card" style="gap:0"><h2 style="margin-bottom:8px">
     const side = [...r.media.map((i) => line(i, stateText(i), 'power', playerOn(i))), ...r.sw.map((i) => line(i, !live(i) ? 'Niet bereikbaar' : on(i) ? 'Aan' : 'Uit', 'toggle', on(i))), r.coffee ? coffeeCard(coffee()) : '', ...r.climate.map(climateCard), r.scenes.length ? `<section class="card"><h2>Scènes</h2><div class="fill">${r.scenes.map((i) => pill(name(i).replace(new RegExp('^' + r.name.replace(/[^\w ]/g, '.') + '\\s+', 'i'), ''), 0, 'scene', i)).join('')}</div></section>` : ''].join('');
     return head(r.name, r.lights.length ? `<button class="pill" ${act('autonew', r.id)}>Automatisch</button>` : '') + `<div class="row" data-k="rm">${l.map((q) => pill(q.name, q === r, 'goroom', q.id)).join('')}</div><div class="grid top ${light && side ? 'g18' : ''}">${light}${side ? `<div class="col">${side}</div>` : ''}</div>`;
   },
-  media() {
-    const x = getXbox(), s = getSpot(), t = getTv();
-    const a = [t && ['Tv kijken', 'Film'], x && ['Gamen', 'Gamen'], s && ['Muziek', 'Muziek']].filter(Boolean);
-    if (!x && !s && !t) return head('Entertainment') + '<section class="card"><h2>Nog niets gekoppeld</h2><p class="mu">Koppel je tv, Xbox of Spotify in Home Assistant. Ze verschijnen hier vanzelf.</p></section>';
-    const top = [x ? hero(x, true) : '', s ? musicFull(s) : ''].filter(Boolean);
-    return head('Entertainment') + `<div class="row" data-k="ac">${a.map(([n, v]) => pill(n, n === 'Gamen' ? playerOn(x) : n === 'Muziek' ? S[s].state === 'playing' : playerOn(t) && !(x && playerOn(x)), 'activity', v)).join('')}${(s || x) && lights().some(canColor) ? pill('Lampen kleuren mee', cfg.sync.on, 'sync') : ''}${sleepPill()}${s ? pill('Zoek in Spotify', 0, 'tab', 'zoek') : ''}</div>`
-      + (top.length ? `<div class="grid ${top.length > 1 ? 'g18' : ''}">${top.join('')}</div>` : '') + (t ? `<div class="grid ${ui.games && ui.games.length ? 'g2 top' : ''}">${tvCard(t, wide() && !(ui.games && ui.games.length) ? 12 : 8, true)}${thumbs('Je games', (ui.games || []).slice(0, 12), x)}</div>` : thumbs('Je games', ui.games, x)) + thumbs('Laatst afgespeeld', (ui.recent || []).slice(0, wide() ? 16 : 24), s, true) + thumbs('Je playlists', myLists(), s, true) + plexSection();
-  },
+  media() { return mediaPage(); },
   energie() {
     const m = meters(), st = ui.stats, w = powerNow(m), f = (d, o) => d.toLocaleDateString('nl-NL', o), days = { week: 7, maand: 30 }[ui.range];
     if (!m.power && !m.imp.length) return head('Energie') + '<section class="card"><h2>Nog geen slimme meter gevonden</h2><p class="mu">Koppel je P1-meter in Home Assistant, of kies de sensoren zelf bij Instellingen.</p></section>';
@@ -637,7 +630,7 @@ const TABS = [['thuis', 'Thuis'], ['kamers', 'Kamers'], ['media', 'Media'], ['ko
 function view() {
   if (!tok) return `<div class="login"><form id="login"><div><h1 style="margin-bottom:8px">Thuis</h1><p class="mu">Vul het adres van je Home Assistant in. Daarna log je in op je eigen server.</p></div>${problem ? `<div class="banner soft">${esc(problem)}</div>` : ''}<label class="field">Adres<input id="adres" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="192.168.1.10:8123" value="${esc(home)}"></label><button class="pill main" type="submit">Verder naar inloggen</button></form></div>`;
   const now = new Date(), d = now.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
-  const nav = `<nav aria-label="Menu"><div class="clock"><strong>${now.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</strong><span>${esc(d[0].toUpperCase() + d.slice(1))}</span></div>${TABS.filter(([k]) => k !== 'koffie' || !ready || coffee()).map(([k, t]) => `<button ${k === (['thuis', 'media'].includes(UP[ui.tab]) ? UP[ui.tab] : UP[ui.tab] ? 'meer' : ui.tab) ? 'aria-current="page"' : ''} ${act('tab', k)}>${svg(P[k])}${t === 'Media' && wide() ? 'Entertainment' : t === 'Meer' && wide() ? 'Instellingen' : t}</button>`).join('')}</nav>`;
+  const nav = `<nav aria-label="Menu"><div class="clock"><strong>${now.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</strong><span>${esc(d[0].toUpperCase() + d.slice(1))}</span></div>${TABS.filter(([k]) => k !== 'koffie' || !ready || coffee()).map(([k, t]) => `<button ${k === (['thuis', 'media'].includes(UP[ui.tab]) ? UP[ui.tab] : UP[ui.tab] ? 'meer' : ui.tab) ? 'aria-current="page"' : ''} ${act('tab', k)}>${svg(P[k])}${t === 'Meer' && wide() ? 'Instellingen' : t}</button>`).join('')}</nav>`;
   const bar = (!online && (!ready || offline()) ? `<div class="banner soft"><span>${esc(offline() && problem ? problem : 'Verbinden met Home Assistant')}</span>${offline() ? `<button class="pill" ${act('retry')}>Opnieuw</button>` : ''}</div>` : '') + (ui.update && ui.tab !== 'meer' ? `<div class="banner"><span>Versie ${esc(ui.update.name)} staat klaar</span><button class="pill" ${act('install')} ${ui.updating ? 'disabled' : ''}>${ui.updating ? 'Bezig' : 'Bijwerken'}</button></div>` : '');
   return `<div class="shell">${nav}<main><div class="page" data-k="${ui.tab}">${bar}${ready || ui.tab === 'meer' ? notes() + PAGES[ui.tab]() : ''}</div></main></div>${sheet()}`;
 }
