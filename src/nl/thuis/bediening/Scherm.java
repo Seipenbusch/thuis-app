@@ -49,7 +49,9 @@ import org.json.JSONObject;
 /** Het enige scherm: toont de app uit assets en, alleen tijdens inloggen, de pagina van Home Assistant. */
 public final class Scherm extends Activity {
     private static final String APP = "file:///android_asset/index.html";
-    private static final int SPRAAK = 7, FOTO = 8;
+    private static final int SPRAAK = 7, FOTO = 8, CAMERA = 9;
+    private Oog oog;
+    private int kijk = 0;                     // 0 niet kijken, 1 alleen dichtbij, 2 hele kamer
     private String gewacht;                   // antwoord van Spotify dat binnenkwam terwijl de browser voor stond
     private ServerSocket luister;
     private int boven = 0, onder = 0;         // kleur van de balken, 0 is wit of zwart
@@ -84,9 +86,9 @@ public final class Scherm extends Activity {
 
     private void open(String staart) { terug = null; eigen = true; web.loadUrl(APP + staart); }
 
-    @Override protected void onResume() { super.onResume(); web.onResume(); balken(); voor = true; wifi(wakker); if (gewacht != null && eigen) { web.evaluateJavascript(gewacht, null); gewacht = null; } }
-    @Override protected void onPause() { web.onPause(); voor = false; wifi(false); super.onPause(); }
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); balken(); voor = true; wifi(wakker); kijken(); if (gewacht != null && eigen) { web.evaluateJavascript(gewacht, null); gewacht = null; } }
+    @Override protected void onPause() { web.onPause(); voor = false; kijken(); wifi(false); super.onPause(); }
+    @Override protected void onDestroy() { if (oog != null) { oog.sluit(); oog = null; } web.destroy(); super.onDestroy(); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) balken(); }
 
     @Override public void onBackPressed() {
@@ -118,6 +120,26 @@ public final class Scherm extends Activity {
         }
         if (aan && !slot.isHeld()) slot.acquire();
         else if (!aan && slot.isHeld()) slot.release();
+    }
+
+    private boolean magCamera() { return checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
+
+    /** Zet de camera aan of uit. Hij kijkt alleen zolang het rustscherm in beeld is. */
+    private void kijken() {
+        if (oog != null) { oog.sluit(); oog = null; }
+        if (kijk == 0 || !voor || !eigen) return;
+        if (!magCamera()) { camera("nee"); return; }
+        oog = new Oog(kijk == 1, new Oog.Melder() {
+            @Override public void gezien() { js("window.onNear&&onNear()"); }
+            @Override public void mislukt() { camera("fout"); }
+        });
+    }
+
+    private void js(final String s) { runOnUiThread(new Runnable() { @Override public void run() { if (eigen && !isDestroyed()) web.evaluateJavascript(s, null); } }); }
+    private void camera(String stand) { js("window.onCam&&onCam('" + stand + "')"); }
+
+    @Override public void onRequestPermissionsResult(int vraag, String[] r, int[] u) {
+        if (vraag == CAMERA) camera(magCamera() ? "ok" : "nee");
     }
 
     @Override protected void onActivityResult(int vraag, int uitkomst, Intent i) {
@@ -204,7 +226,7 @@ public final class Scherm extends Activity {
         @JavascriptInterface public void login(final String adres, final String naar) {
             if (!eigen || !adres.matches("(?i)https?://.*")) return;
             runOnUiThread(new Runnable() {
-                @Override public void run() { eigen = false; terug = naar; web.loadUrl(adres); }
+                @Override public void run() { eigen = false; kijk = 0; kijken(); terug = naar; web.loadUrl(adres); }
             });
         }
 
@@ -260,6 +282,18 @@ public final class Scherm extends Activity {
                     runOnUiThread(new Runnable() { @Override public void run() { if (eigen && !isDestroyed()) web.evaluateJavascript(js, null); } });
                 }
             }.start();
+        }
+
+        @JavascriptInterface public void cam(final int k) {
+            if (!eigen) return;
+            runOnUiThread(new Runnable() { @Override public void run() { if (kijk != k) { kijk = k; kijken(); } } });
+        }
+
+        @JavascriptInterface public void camask() {
+            if (!eigen) return;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                if (magCamera()) camera("ok"); else requestPermissions(new String[] { android.Manifest.permission.CAMERA }, CAMERA);
+            } });
         }
 
         @JavascriptInterface public void tint(final String b, final String o) {

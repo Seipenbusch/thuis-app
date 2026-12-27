@@ -212,3 +212,4 @@ html{background:var(--bg)}.scene body{background:transparent}
 .rec .cut{flex:1}.rec .cut b{font-weight:500}.th .mu{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .poster{width:116px}.poster .art,.plexart{aspect-ratio:2/3}.plexart{width:64px;flex:none;border-radius:10px;overflow:hidden}.posters{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px}.posters .th{width:auto}.in0 .poster{flex:none}
 .steps{margin:0;padding-left:22px;display:grid;gap:10px;line-height:1.45}.steps code{display:inline-block;margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--sf2);font-size:14px;user-select:all;-webkit-user-select:all;overflow-wrap:anywhere}
+#rust.slaap>*{display:none}

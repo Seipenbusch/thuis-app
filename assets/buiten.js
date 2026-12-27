@@ -102,7 +102,7 @@ let findT = 0, findN = 0;
 async function find(q) { const n = ++findN; q = q.trim(); if (q.length < 2) { ui.found = null; return render(); } ui.finding = true; render(); try { const r = await spSearch(q); if (n === findN) ui.found = r; } catch (e) { if (n === findN) toast(e.message); } if (n === findN) { ui.finding = false; render(); } }
 document.addEventListener('input', (e) => { if (e.target.id === 'sz') { clearTimeout(findT); findT = setTimeout(() => find(e.target.value), 450); } });
 document.addEventListener('submit', (e) => { if (e.target.dataset.f === 'zoek') { clearTimeout(findT); $('#sz').blur(); find($('#sz').value); } });
-const hitRow = (g) => `<button class="rec" data-k="hit-${esc(g.media_content_id)}" ${act('start', JSON.stringify([getSpot(), g.media_content_type, g.media_content_id]))}><span class="art" ${/artist/.test(g.media_content_type) ? 'style="border-radius:50%"' : ''}>${img(g.thumbnail)}</span><span class="cut"><b>${esc(g.title)}</b><span class="mu">${esc(g.sub)}</span></span></button>`;
+const hitRow = (g) => `<button class="rec" data-k="hit-${esc(g.media_content_id)}" ${act('start', JSON.stringify([getSpot(), g.media_content_type, g.media_content_id]))}><span class="art" ${/artist/.test(g.media_content_type) ? 'style="border-radius:50%"' : ''}>${pimg(g)}</span><span class="cut"><b>${esc(g.title)}</b><span class="mu">${esc(g.sub)}</span></span></button>`;
 PAGES.zoek = () => {
   const top = back('media', 'Entertainment') + head('Zoeken in Spotify'), s = getSpot(), r = ui.found; if (!s) return top + '<section class="card"><p class="mu">Koppel eerst Spotify in Home Assistant.</p></section>';
   if (!sp) return top + `<section class="card"><div><h2>Eén keer aanmelden</h2><p class="mu">Home Assistant kan niet in Spotify zoeken. Daarom praat deze app zelf met Spotify, via de Spotify-app die je voor Home Assistant hebt gemaakt.</p></div><ol class="steps"><li>Open op je computer <b>developer.spotify.com/dashboard</b> en kies je app. Klik op <b>Settings</b> en dan <b>Edit</b>.</li><li>Voeg bij <b>Redirect URIs</b> dit adres toe en klik op <b>Save</b>:<br><code>${SPOTBACK}</code></li><li>Kopieer de <b>Client ID</b> en plak hem hieronder. De Client Secret heb je niet nodig.</li></ol><label class="field">Client ID<input id="sp-id" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(cfg.spotid || '')}"></label><button class="pill main" ${act('splogin')}>Aanmelden bij Spotify</button></section>`;
@@ -119,13 +119,18 @@ function saySong(text) {
 
 /* ---------- Plex ---------- */
 const plexAll = () => Object.keys(S).filter((i) => dom(i) === 'media_player' && plat(i) === 'plex');
-const plexKey = () => plexAll()[0] || '';
+/* Home Assistant geeft de bibliotheek alleen via een speler die sinds de laatste herstart gezien is, of via een Chromecast. */
+const plexHas = () => Object.keys(E).some((i) => plat(i) === 'plex') || plexAll().length > 0;
+const plexKey = () => { const l = plexAll().filter((i) => !at(i).restored); return l.find(live) || l[0] || (plexHas() && ids('media_player').find((i) => plat(i) === 'cast' && live(i) && can(i, 131072))) || ''; };
+const plexScan = () => { const b = Object.keys(S).find((x) => dom(x) === 'button' && plat(x) === 'plex'); return b && svc('button', 'press', b); };
+ACT.plexscan = async () => { ui.pscan = true; render(); plexScan(); for (let k = 0; k < 8 && !plexKey(); k++) await nap(1500); ui.pscan = false; if (plexKey()) loadPlex(true); else toast('Nog geen Plex-speler gevonden'); render(); };
+const plexHelp = () => `<section class="card"><div><h2>Plex</h2><p class="mu">Home Assistant toont je bibliotheek pas als hij een Plex-speler ziet, en vergeet die na een herstart. Open Plex op je tv of telefoon, start eventueel kort een film, en tik dan op Zoek speler.</p></div><button class="pill main" style="align-self:flex-start" ${act('plexscan')} ${ui.pscan ? 'disabled' : ''}>${ui.pscan ? 'Zoeken' : 'Zoek speler'}</button></section>`;
 const plexNow = () => plexAll().filter((i) => ['playing', 'paused'].includes(S[i].state));
 const plexCan = () => [...plexAll(), ...ids('media_player').filter((i) => plat(i) === 'cast')].filter((i) => live(i) && can(i, 512) && (plat(i) === 'cast' || can(i, 16384)));
 const onTvs = (i) => /samsung|tizen/i.test(name(i) + ' ' + JSON.stringify(E[i] && D[E[i].device_id] ? [D[E[i].device_id].manufacturer, D[E[i].device_id].model] : ''));
 const hasPlexTv = () => tvApps().some((n) => sameApp(n, 'Plex'));
 let plexT = 0;
-const pBrowse = (type, id) => call('media_player/browse_media', { entity_id: plexKey(), ...(type ? { media_content_type: type, media_content_id: id } : {}) });
+const pBrowse = (type, id) => call('media_player/browse_media', { entity_id: plexKey(), ...(type ? { media_content_type: type, media_content_id: id } : plat(plexKey()) === 'cast' ? { media_content_type: 'plex', media_content_id: '' } : {}) });
 const pItem = (x) => ({ title: x.title, media_content_type: x.media_content_type, media_content_id: x.media_content_id, thumbnail: x.thumbnail, open: x.can_expand });
 async function loadPlex(force) {
   if (!online || !plexKey() || (!force && Date.now() - plexT < 600000)) return; plexT = Date.now();
@@ -133,36 +138,53 @@ async function loadPlex(force) {
     let r = await pBrowse(); if (r.media_content_type === 'plex_root') r = await pBrowse(r.children[0].media_content_type, r.children[0].media_content_id); ui.plexlib = r.children.filter((c) => c.media_content_type === 'library').map((c) => ({ title: c.title, t: c.media_content_type, i: c.media_content_id }));
     const rec = r.children.find((c) => /\/Recommended$/.test(c.media_content_id)), hubs = rec ? (await pBrowse(rec.media_content_type, rec.media_content_id)).children : [], id = (h) => decodeURIComponent(h.media_content_id).toLowerCase(), cont = hubs.filter((h) => /continue|ondeck|inprogress/.test(id(h))), neu = hubs.filter((h) => /recent/.test(id(h)) && !/music|artist|album|photo|viewed|played/.test(id(h))), pick = [...cont.slice(0, 1), ...neu.slice(0, 3)], out = [];
     for (const h of pick.length ? pick : hubs.slice(0, 3)) { try { const l = (await pBrowse(h.media_content_type, h.media_content_id)).children.map(pItem); if (l.length) out.push({ title: cont.includes(h) ? 'Verder kijken' : /movie|film/.test(id(h) + h.title.toLowerCase()) ? 'Nieuwe films' : /television|show|tv|serie/.test(id(h) + h.title.toLowerCase()) ? 'Nieuwe afleveringen' : h.title, l: l.slice(0, 24) }); } catch { /* deze rij overslaan */ } }
-    ui.plex = out; save('plex', out); render();
+    psign = {}; ui.plex = out; save('plex', out); render();
   } catch { plexT = Date.now() - 540000; }
 }
-const poster = (g) => `<button class="th poster" data-k="px-${esc(g.media_content_id)}" ${act('plexopen', JSON.stringify(g))}><span class="art" style="display:block">${img(g.thumbnail)}</span><b>${esc(g.title)}</b></button>`;
+/* Plex-posters: Home Assistant geeft ze alleen op een ondertekend adres, een dag geldig. */
+let psign = {}, pwant = new Set(), psT = null;
+const ppath = (id) => { const m = String(id).match(/^plex:\/\/([\w-]+)\/(\d+)/); return m && '/api/plex_image_proxy/' + m[1] + '/' + m[2]; };
+function pimg(g) {
+  const p = g.thumbnail && ppath(g.media_content_id); if (!p) return img(g.thumbnail); const s = psign[p]; if (s && Date.now() - s.t < 72e6) return img(s.u).replace('<img ', '<img loading="lazy" decoding="async" ');
+  pwant.add(p); if (!psT) psT = setTimeout(signAll, 30); return '';
+}
+async function signAll() {
+  const l = [...pwant]; pwant = new Set(); if (!online) { psT = null; return; }
+  await Promise.all(l.map(async (p) => { try { psign[p] = { u: (await call('auth/sign_path', { path: p, expires: 86400 })).path, t: Date.now() }; } catch { psign[p] = { u: '', t: Date.now() }; } })); psT = null; render();
+}
+const poster = (g) => `<button class="th poster" data-k="px-${esc(g.media_content_id)}" ${act('plexopen', JSON.stringify(g))}><span class="art" style="display:block">${pimg(g)}</span><b>${esc(g.title)}</b></button>`;
 const posters = (t, l) => (l && l.length ? `<section class="col"><h2>${esc(t)}</h2><div class="row thumbs">${l.map(poster).join('')}</div></section>` : '');
 function plexPlaying(i) { const a = at(i), p = S[i].state === 'playing', t = a.media_series_title ? a.media_series_title : a.media_title || 'Plex', sub = [a.media_series_title ? a.media_title : '', a.username, name(i).replace(/^plex \((.*)\)$/i, '$1')].filter(Boolean).join(', '); return `<div class="now"><div class="art plexart">${pic(i)}</div><div class="cut" style="flex:1"><h2>${esc(t)}</h2><p class="mu">${esc(sub)}</p></div>${can(i, 16384) ? `<button class="play" aria-label="${p ? 'Pauzeren' : 'Afspelen'}" ${act('mp', i + '|' + (p ? 'media_pause' : 'media_play'))}>${solid(p ? PAUSE : PLAY)}</button>` : `<span class="mu">${p ? 'Speelt' : 'Pauze'}</span>`}</div>`; }
-const plexSection = () => (!plexKey() ? '' : (plexNow().length ? `<section class="card"><h2>Nu op Plex</h2>${plexNow().map(plexPlaying).join('')}</section>` : '') + (ui.plex || []).map((h) => posters(h.title === 'Verder kijken' ? 'Verder kijken op Plex' : h.title, h.l)).join('') + `<button class="pill" style="align-self:flex-start" ${act('tab', 'plex')}>Zoek in je Plex</button>`);
-ACT.plexopen = async (v) => { const g = JSON.parse(v); ui.px = g; ui.pxl = null; ACT.sheet('plex'); if (!g.open) return; try { const l = (await pBrowse(g.media_content_type, g.media_content_id)).children.map(pItem); if (ui.px === g) { ui.pxl = l; render(); } } catch { /* zonder afleveringen */ } };
+const plexSection = () => (!plexHas() ? '' : !plexKey() ? plexHelp() : (plexNow().length ? `<section class="card"><h2>Nu op Plex</h2>${plexNow().map(plexPlaying).join('')}</section>` : '') + (ui.plex || []).map((h) => posters(h.title === 'Verder kijken' ? 'Verder kijken op Plex' : h.title, h.l)).join('') + `<button class="pill" style="align-self:flex-start" ${act('tab', 'plex')}>Hele Plex-bibliotheek</button>`);
+ACT.plexopen = async (v) => { if (!plexKey()) return ACT.tab('plex'); const g = JSON.parse(v); ui.px = g; ui.pxl = null; ACT.sheet('plex'); if (!g.open) return; try { const l = (await pBrowse(g.media_content_type, g.media_content_id)).children.map(pItem); if (ui.px === g) { ui.pxl = l; render(); } } catch { /* zonder afleveringen */ } };
 SHEETS.plex = () => {
   const g = ui.px; if (!g) return ''; const l = plexCan().filter((i) => !(hasPlexTv() && onTvs(i))), show = ['show', 'season', 'artist'].includes(g.media_content_type), b = (i, t) => `<button class="pill main" ${act('plexplay', i)}>${esc(t)}</button>`;
-  return top2(g.title) + `<div class="now" style="align-items:flex-start"><div class="art plexart" style="width:104px">${img(g.thumbnail)}</div><div class="col" style="flex:1;gap:8px">${show && ui.pxl ? '<p class="mu">Kies hieronder wat je wilt zien.</p>' : (hasPlexTv() ? b('tv', 'Speel op de tv') : '') + l.map((i) => b(i, 'Speel op ' + name(i).replace(/^plex \((.*)\)$/i, '$1'))).join('')}${hasPlexTv() || l.length ? '' : '<p class="mu">Ik zie nu geen speler. Open Plex op je tv of een ander toestel en zet daar “Adverteer als speler” aan.</p>'}</div></div>` + (ui.pxl ? `<div>${ui.pxl.map((x) => `<button class="rec" data-k="pxl-${esc(x.media_content_id)}" ${act('plexopen', JSON.stringify(x))}><span class="art">${img(x.thumbnail)}</span><b>${esc(x.title)}</b></button>`).join('')}</div>` : '');
+  return top2(g.title) + `<div class="now" style="align-items:flex-start"><div class="art plexart" style="width:104px">${pimg(g)}</div><div class="col" style="flex:1;gap:8px">${show && ui.pxl ? '<p class="mu">Kies hieronder wat je wilt zien.</p>' : (hasPlexTv() ? b('tv', 'Speel op de tv') : '') + l.map((i) => b(i, 'Speel op ' + name(i).replace(/^plex \((.*)\)$/i, '$1'))).join('')}${hasPlexTv() || l.length ? '' : '<p class="mu">Ik zie nu geen speler. Open Plex op je tv of een ander toestel en zet daar “Adverteer als speler” aan.</p>'}</div></div>` + (ui.pxl ? `<div>${ui.pxl.map((x) => `<button class="rec" data-k="pxl-${esc(x.media_content_id)}" ${act('plexopen', JSON.stringify(x))}><span class="art">${pimg(x)}</span><b>${esc(x.title)}</b></button>`).join('')}</div>` : '');
 };
 const playOn = (i, g) => call('call_service', { domain: 'media_player', service: 'play_media', service_data: { media_content_type: plat(i) === 'cast' ? 'plex' : g.media_content_type, media_content_id: g.media_content_id }, target: { entity_id: i } });
 ACT.plexplay = async (i) => {
   const g = ui.px; closeSheet(); if (!g) return; const start = async (q) => { try { await playOn(q, g); toast(g.title + ' start'); return true; } catch (e) { toast('Afspelen lukt niet. ' + e.message); return false; } }; if (i !== 'tv') return start(i);
   const find1 = () => plexCan().find((q) => plat(q) === 'plex' && onTvs(q)); let q = playerOn(getTv()) ? find1() : null; if (q) return start(q);
-  const n = tvApps().find((x) => sameApp(x, 'Plex')); toast('Plex wordt geopend op de tv'); await openApp(n); const scan = Object.keys(S).find((x) => dom(x) === 'button' && plat(x) === 'plex');
-  for (let k = 0; k < 10 && !(q = find1()); k++) { if (scan && k % 3 === 0) svc('button', 'press', scan); await nap(3000); }
+  const n = tvApps().find((x) => sameApp(x, 'Plex')); toast('Plex wordt geopend op de tv'); await openApp(n);
+  for (let k = 0; k < 10 && !(q = find1()); k++) { if (k % 3 === 0) plexScan(); await nap(3000); }
   if (q) return start(q); toast('Plex staat open, maar de tv laat zich niet besturen. Kies ' + g.title + ' met de afstandsbediening.');
 };
-async function loadPlexAll() { if (ui.plexall || ui.plexing || !ui.plexlib) return; ui.plexing = true; const out = []; for (const l of ui.plexlib) { try { out.push(...(await pBrowse(l.t, l.i)).children.filter((x) => x.can_play).map(pItem)); } catch { /* deze bibliotheek overslaan */ } } ui.plexall = out; ui.plexing = false; render(); }
+async function loadPlexAll() { if (ui.plexall || ui.plexing || !ui.plexlib) return; ui.plexing = true; const out = []; for (const l of ui.plexlib) { try { out.push(...(await pBrowse(l.t, l.i)).children.filter((x) => x.can_play).map((x) => ({ ...pItem(x), lib: l.i }))); } catch { /* deze bibliotheek overslaan */ } } ui.plexall = out; ui.plexing = false; render(); }
 document.addEventListener('input', (e) => { if (e.target.id === 'pz') { ui.pq = e.target.value; render(); } });
 document.addEventListener('submit', (e) => { if (e.target.dataset.f === 'plexzoek') $('#pz').blur(); });
+ACT.plib = (v) => { ui.plib = v; ui.pn = 60; ui.pq = ''; const e = $('#pz'); if (e) e.value = ''; render(); };
+ACT.pmeer = () => { ui.pn = (ui.pn || 60) + 60; render(); };
 PAGES.plex = () => {
-  if (!plexKey()) return back('media', 'Entertainment') + head('Plex') + '<section class="card"><p class="mu">Home Assistant ziet nog geen Plex-speler. Speel één keer iets af in een Plex-app, dan verschijnt je bibliotheek hier.</p></section>';
+  if (!plexKey()) return back('media', 'Entertainment') + head('Plex') + plexHelp();
   loadPlexAll(); const q = flat(ui.pq || ''), l = q.length > 1 && ui.plexall ? ui.plexall.filter((x) => flat(x.title).includes(q)).slice(0, 60) : null;
-  return back('media', 'Entertainment') + head('Plex', ui.plexall ? `<span class="mu">${ui.plexall.length} titels</span>` : '') + `<form data-f="plexzoek"><label class="field"><input id="pz" type="search" enterkeyhint="search" aria-label="Zoek in je Plex" autocomplete="off" maxlength="60" placeholder="Zoek een film, serie of artiest"></label></form>` + (q.length > 1 ? (!ui.plexall ? '<p class="mu">Je bibliotheek wordt geladen</p>' : l.length ? `<div class="posters">${l.map(poster).join('')}</div>` : '<p class="mu">Niets gevonden</p>') : plexNow().length ? `<section class="card"><h2>Nu op Plex</h2>${plexNow().map(plexPlaying).join('')}</section>` : '') + (q.length > 1 ? '' : (ui.plex || []).map((h) => posters(h.title, h.l)).join(''));
+  const top = back('media', 'Entertainment') + head('Plex', ui.plexall ? `<span class="mu">${ui.plexall.length} titels</span>` : '') + `<form data-f="plexzoek"><label class="field"><input id="pz" type="search" enterkeyhint="search" aria-label="Zoek in je Plex" autocomplete="off" maxlength="60" placeholder="Zoek een film, serie of artiest"></label></form>`, wait = '<p class="mu">Je bibliotheek wordt geladen</p>', wall = (x) => `<div class="posters">${x.map(poster).join('')}</div>`;
+  if (q.length > 1) return top + (!ui.plexall ? wait : l.length ? wall(l) : '<p class="mu">Niets gevonden</p>');
+  const libs = ui.plexlib || [], lib = libs.find((x) => x.i === ui.plib), tabs = libs.length ? `<div class="row">${pill('Overzicht', !lib, 'plib', '')}${libs.map((x) => pill(x.title, x === lib, 'plib', x.i)).join('')}</div>` : '';
+  if (lib) { const a = (ui.plexall || []).filter((x) => x.lib === lib.i), n = ui.pn || 60; return top + tabs + (!ui.plexall ? wait : a.length ? wall(a.slice(0, n)) + (a.length > n ? `<button class="pill" style="align-self:center" ${act('pmeer')}>Toon meer</button>` : '') : '<p class="mu">Deze bibliotheek is leeg</p>'); }
+  return top + tabs + (plexNow().length ? `<section class="card"><h2>Nu op Plex</h2>${plexNow().map(plexPlaying).join('')}</section>` : '') + (ui.plex || []).map((h) => posters(h.title, h.l)).join('');
 };
 function plexTile(w, h) {
-  if (!plexKey()) return ''; const now = plexNow()[0], hub = (ui.plex || [])[0], ph = h - (now ? 202 : 98), pw = Math.round(ph / 1.5), n = Math.max(1, Math.floor((w - 24) / (pw + 12)));
+  if (!plexHas()) return ''; if (!plexKey() && !(ui.plex || []).length) return `<section class="card"><button class="sb" style="text-align:left" ${act('tab', 'plex')}><h2>Plex</h2><span class="mu">Bekijk</span></button><p class="mu">Open Plex op je tv of telefoon om je bibliotheek te laden</p></section>`; const now = plexNow()[0], hub = (ui.plex || [])[0], ph = h - (now ? 202 : 98), pw = Math.round(ph / 1.5), n = Math.max(1, Math.floor((w - 24) / (pw + 12)));
   return `<section class="card" style="gap:10px"><button class="sb" style="text-align:left" ${act('tab', 'plex')}><h2>${now ? 'Nu op Plex' : hub ? esc(hub.title) : 'Plex'}</h2><span class="mu">Bekijk</span></button>${now ? plexPlaying(now) : ''}${hub && ph > 70 ? `<div style="display:flex;gap:12px">${hub.l.slice(0, n).map((g) => poster(g).replace('class="th poster"', `class="th poster" style="width:${pw}px"`)).join('')}</div>` : now ? '' : '<p class="mu">Nog niets om verder te kijken</p>'}</section>`;
 }
 /* Ophalen wat in beeld is. */

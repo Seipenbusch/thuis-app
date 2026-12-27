@@ -1,4 +1,4 @@
-Buienradar: regent het de komende twee uur?
-Reistijd met files, via Waze
-Zoeken in Spotify, ook met je stem
-Plex: verder kijken, nieuw toegevoegd, zoeken en afspelen op de tv
+Plex: posters zijn nu zichtbaar
+Plex: blader door je hele bibliotheek
+Plex: uitleg en een zoekknop als Home Assistant nog geen speler ziet
+Rustscherm: zwart tot de camera iemand ziet (bij Instellingen, Scherm)

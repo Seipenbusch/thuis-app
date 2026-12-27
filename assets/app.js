@@ -731,7 +731,7 @@ document.addEventListener('change', (e) => {
   if (c === 'ed') { ui.ed[v] = ['off', 'fade', 'na'].includes(v) ? +t.value : t.value; t.blur(); render(); }
   if (c === 'act') { const [n, k] = split(v); setAct(n, k, k === 'wait' ? +t.value : t.value); t.blur(); render(); }
   if (c === 'url2') { const u = clean(t.value); if (t.value.trim() && !u) return toast('Dit adres klopt niet'); away = u; save('url2', u); t.blur(); render(); }
-  if (c === 'cfg') { setCfg(v, ['imp', 'exp', 'gas'].includes(v) ? (t.value ? [t.value] : []) : t.value); t.blur(); if (['imp', 'exp', 'gas'].includes(v)) loadStats(true); if (v === 'weather') followWeather(); if (v === 'cal') loadAgenda(true); if (v === 'rest') cfg.rest = +t.value, save('cfg', cfg); render(); }
+  if (c === 'cfg') { setCfg(v, ['imp', 'exp', 'gas'].includes(v) ? (t.value ? [t.value] : []) : t.value); t.blur(); if (['imp', 'exp', 'gas'].includes(v)) loadStats(true); if (v === 'weather') followWeather(); if (v === 'sense' && t.value && N && N.camask) N.camask(); if (v === 'cal') loadAgenda(true); if (v === 'rest') cfg.rest = +t.value, save('cfg', cfg); render(); }
 });
 document.addEventListener('error', (e) => { if (e.target.nodeName === 'IMG') { broken.add(e.target.getAttribute('src')); soon(); } }, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { retry = 0; broken.clear(); if (!online) { offSince = Date.now(); connect(); } else { heard = 0; pulse(); } render(); loadStats(); } });
