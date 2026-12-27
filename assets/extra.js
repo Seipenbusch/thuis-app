@@ -196,8 +196,8 @@ function restSettings(fld) { const m = restMin(); return fld('Rustscherm met klo
 ACT.nightdim = () => { setCfg('nightdim', !cfg.nightdim); render(); };
 ACT.restnow = () => setTimeout(restOn, 300);
 function restDraw() {
-  const n = new Date(), w = getWeather(), s = getSpot(), x = getXbox(), night = cfg.nightdim && (n.getHours() >= 23 || n.getHours() < 7);
-  const m = s && S[s].state === 'playing' ? [at(s).entity_picture_local || at(s).entity_picture, at(s).media_title, at(s).media_artist] : x && xboxGame(x).t ? [xboxGame(x).p, xboxGame(x).t, 'Xbox'] : null;
+  const n = new Date(), w = getWeather(), night = cfg.nightdim && (n.getHours() >= 23 || n.getHours() < 7);
+  const m = nowArt();
   const d = n.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }), e = $('#rust'), next = (ui.events || []).find((q) => !q.all && q.s > n && sameDay(q.s, day0()));
   e.className = night ? 'nacht' : ''; const h = document.createElement('div'); h.id = 'rust';
   h.className = e.className; h.innerHTML = `${m ? img(m[0]) : ''}<div class="rc" style="transform:translate(${Math.round(18 * Math.sin(shift))}px,${Math.round(14 * Math.cos(shift * 1.3))}px)"><div><time>${clock(n)}</time><p style="margin-top:14px">${esc(d[0].toUpperCase() + d.slice(1))}</p>${w && live(w) ? `<div class="rw">${wxIcon(window.nightIcon(S[w].state, n), 40)}<span>${deg(at(w).temperature)} ${esc(wxText(S[w].state).toLowerCase())}</span></div>` : ''}${next ? `<p style="margin-top:10px">${clock(next.s)} ${esc(next.t)}</p>` : ''}${timers.map((t) => `<p style="margin-top:10px">Timer <span data-end="${t.id}">${left(t)}</span></p>`).join('')}</div>${m ? `<div class="rm">${img(m[0])}<b>${esc(m[1])}</b><span>${esc(m[2])}</span></div>` : ''}</div>`;
@@ -220,6 +220,7 @@ function understand(text) {
   if (has(/\b(timer|kookwekker|wekker)\b/)) { const half = has(/anderhalf uur|anderhalfuur/) ? 90 : has(/half uur|halfuur/) ? 30 : 0, m = half ? half : has(/\bkwartier\b/) && !(n > 0 && n !== 15) ? 15 : has(/\b(uur|uren)\b/) ? n * 60 : has(/second/) ? n / 60 : n; return m > 0 && addTimer(m, '') ? 'Timer van ' + (m < 1 ? Math.round(m * 60) + ' seconden' : mins(m)) + ' loopt' : 'Hoe lang moet de timer lopen? Zeg bijvoorbeeld: timer 10 minuten'; }
   const q = cfg.scenes.find((x) => flat(x.n) && (' ' + t + ' ').includes(' ' + flat(x.n) + ' ')); if (q && !uit) { runSaved(q); return 'Scène ' + q.n; }
   if (has(/^(alles uit|welterusten|slaap lekker|goedenacht)/)) { RUN['Alles uit'](); return 'Alles gaat uit'; }
+  if (has(/^(ik ga weg|we gaan weg|ik ben weg|tot straks|doei)\b/)) { setTimeout(() => ACT.sheet('weg'), 600); return 'Ik laat zien wat er nog aanstaat'; }
   if (has(/^goedemorgen|goede morgen/)) { RUN.Goedemorgen(); return 'Goedemorgen!'; }
   if (getXbox() && has(/\b(gamen|game)\b/) && !uit) { RUN.Gamen(); return 'Veel plezier met gamen'; }
   if (getTv() && has(/\bfilm\b/) && !uit) { RUN.Film(); return 'Filmstand aan'; }
@@ -254,5 +255,3 @@ ACT.say = command;
 ACT.listen = () => N.listen();
 window.onSpeech = (t, err) => { if (t) command(t); else if (err) toast(err); };
 document.addEventListener('submit', (e) => { const f = e.target.dataset.f; if (f === 'praat') { const i = $('#p-in'), v = i.value; i.value = ''; i.blur(); command(v); } if (f === 'timer') ACT.timerown(); });
-
-start();

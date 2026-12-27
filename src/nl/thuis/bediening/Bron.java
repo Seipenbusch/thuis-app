@@ -25,7 +25,7 @@ final class Bron {
         return c;
     }
 
-    static String tekst(String u) throws IOException {
+    static byte[] bytes(String u, int hoogstens) throws IOException {
         HttpURLConnection c = open(u);
         try {
             InputStream in = c.getInputStream();
@@ -33,11 +33,13 @@ final class Bron {
             byte[] b = new byte[8192];
             for (int n; (n = in.read(b)) > 0; ) {
                 o.write(b, 0, n);
-                if (o.size() > 1000000) throw new IOException("Antwoord is te groot");
+                if (o.size() > hoogstens) throw new IOException("Antwoord is te groot");
             }
-            return o.toString("UTF-8");
+            return o.toByteArray();
         } finally { c.disconnect(); }
     }
+
+    static String tekst(String u) throws IOException { return new String(bytes(u, 1000000), "UTF-8"); }
 
     /** Bewaart of verwijdert een automatisering in Home Assistant. Geeft {code, tekst}. */
     static String[] automatisering(String methode, String basis, String pad, String inhoud, String sleutel) throws IOException {

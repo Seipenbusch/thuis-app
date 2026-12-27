@@ -22,8 +22,12 @@ jobs:
         run: |
           V="v$(tr -d ' \n' < versie.txt)"
           echo "versie=$V" >> "$GITHUB_OUTPUT"
-          if [ -z "$SLEUTEL_B64" ] || [ -z "$WACHTWOORD" ]; then
-            echo "::warning::Voeg eerst de geheimen THUIS_SLEUTEL en THUIS_WACHTWOORD toe. Start daarna deze taak opnieuw."
+          MIST=""
+          [ -n "$SLEUTEL_B64" ] || MIST="THUIS_SLEUTEL"
+          [ -n "$WACHTWOORD" ] || MIST="$MIST THUIS_WACHTWOORD"
+          if [ -n "$MIST" ]; then
+            echo "::error::Dit geheim ontbreekt nog of heeft een andere naam: $MIST"
+            exit 1
           elif gh release view "$V" >/dev/null 2>&1; then
             echo "::notice::$V bestaat al. Verhoog versie.txt voor een nieuwe versie."
           else

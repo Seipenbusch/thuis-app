@@ -1,3 +1,4 @@
-Spotify starten werkt nu ook als er nog niets speelt
-Apps van je tv als tegels bij Entertainment
-Updates komen voortaan vanzelf via GitHub
+Lampen kleuren mee met je muziek of game
+Ik ga weg: zie wat er nog aanstaat en zet alles uit
+Vakantiestand met wisselende lampen
+Widget met vier knoppen voor je beginscherm

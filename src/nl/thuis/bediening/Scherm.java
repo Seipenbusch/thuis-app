@@ -2,6 +2,9 @@ package nl.thuis.bediening;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -13,6 +16,7 @@ import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
+import android.util.Base64;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -28,6 +32,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import org.json.JSONException;
@@ -193,6 +198,36 @@ public final class Scherm extends Activity {
                 try { startActivityForResult(i, SPRAAK); }
                 catch (Exception e) { spraak(null, "Spraakherkenning is niet beschikbaar op dit toestel"); }
             } });
+        }
+
+        /** Knoppen en inloggegevens voor de widget. Leeg bij uitloggen. */
+        @JavascriptInterface public void widget(String json) {
+            if (eigen) Widget.bewaar(getApplicationContext(), json.isEmpty() ? "{}" : json);
+        }
+
+        @JavascriptInterface public void pin() {
+            if (!eigen) return;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                boolean gevraagd = false;
+                try { // bestaat vanaf Android 8, maar niet in de SDK waarmee de app is gebouwd
+                    gevraagd = (Boolean) AppWidgetManager.class.getMethod("requestPinAppWidget", ComponentName.class, Bundle.class, PendingIntent.class)
+                        .invoke(AppWidgetManager.getInstance(Scherm.this), new ComponentName(Scherm.this, Widget.class), null, null);
+                } catch (Exception e) { /* dan met de hand */ }
+                if (!gevraagd) Toast.makeText(Scherm.this, "Houd een lege plek op je beginscherm ingedrukt en kies Widgets, Thuis", Toast.LENGTH_LONG).show();
+            } });
+        }
+
+        /** Haalt een afbeelding op, zodat de app er de kleuren uit kan lezen. */
+        @JavascriptInterface public void pic(final String id, final String u) {
+            if (!eigen || !u.matches("(?i)https?://.*")) return;
+            new Thread() {
+                @Override public void run() {
+                    String d = "";
+                    try { d = "data:image/*;base64," + Base64.encodeToString(Bron.bytes(u, 4000000), Base64.NO_WRAP); } catch (Exception e) { /* zonder kleuren verder */ }
+                    final String js = "window.onPic&&onPic(" + JSONObject.quote(id) + "," + JSONObject.quote(d) + ")";
+                    runOnUiThread(new Runnable() { @Override public void run() { if (eigen && !isDestroyed()) web.evaluateJavascript(js, null); } });
+                }
+            }.start();
         }
 
         @JavascriptInterface public void check(final String basis, final String repo) {
