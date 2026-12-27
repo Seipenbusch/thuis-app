@@ -41,9 +41,12 @@ final class Bron {
 
     static String tekst(String u) throws IOException { return new String(bytes(u, 1000000), "UTF-8"); }
 
-    /** Bewaart of verwijdert een automatisering in Home Assistant. Geeft {code, tekst}. */
+    /** Bewaart of verwijdert een automatisering, of maakt de boodschappenlijst, in Home Assistant. Geeft {code, tekst}. */
     static String[] automatisering(String methode, String basis, String pad, String inhoud, String sleutel) throws IOException {
-        if (!pad.matches("/api/config/automation/config/thuis_[0-9a-z]+") || !(methode.equals("POST") || methode.equals("DELETE")))
+        boolean regel = pad.matches("/api/config/automation/config/thuis_[0-9a-z]+") && (methode.equals("POST") || methode.equals("DELETE"));
+        boolean lijst = methode.equals("POST") && (pad.equals("/api/config/config_entries/flow") && inhoud.equals("{\"handler\":\"shopping_list\"}")
+            || pad.matches("/api/config/config_entries/flow/[0-9a-zA-Z]+") && inhoud.equals("{}"));
+        if (!regel && !lijst)
             throw new IOException("Niet toegestaan");
         HttpURLConnection c = (HttpURLConnection) new URL(basis + pad).openConnection();
         try {

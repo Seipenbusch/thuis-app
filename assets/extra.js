@@ -14,6 +14,7 @@ function beginExtra() {
   call('get_services').then((s) => { ui.svcs = s; }, () => {});
   loadPrices(true);
   loadAgenda(true);
+  ui.items = null; listOn = '';
 }
 setInterval(() => { if (online && !document.hidden) { loadAgenda(); loadPrices(); } }, 60000);
 
@@ -219,7 +220,10 @@ function understand(text) {
   const t = flat(text), has = (re) => re.test(t), w = t.split(' ').map((x) => (NUM[x] ? String(NUM[x]) : x)).join(' '), n = parseFloat((w.match(/\d+([.,]\d+)?/) || [''])[0].replace(',', '.')), aan = has(/\b(aan|start|begin)\b/), uit = has(/\buit\b/);
   if (has(/\b(timer|kookwekker|wekker)\b/)) { const half = has(/anderhalf uur|anderhalfuur/) ? 90 : has(/half uur|halfuur/) ? 30 : 0, m = half ? half : has(/\bkwartier\b/) && !(n > 0 && n !== 15) ? 15 : has(/\b(uur|uren)\b/) ? n * 60 : has(/second/) ? n / 60 : n; return m > 0 && addTimer(m, '') ? 'Timer van ' + (m < 1 ? Math.round(m * 60) + ' seconden' : mins(m)) + ' loopt' : 'Hoe lang moet de timer lopen? Zeg bijvoorbeeld: timer 10 minuten'; }
   const q = cfg.scenes.find((x) => flat(x.n) && (' ' + t + ' ').includes(' ' + flat(x.n) + ' ')); if (q && !uit) { runSaved(q); return 'Scène ' + q.n; }
-  if (has(/^(alles uit|welterusten|slaap lekker|goedenacht)/)) { RUN['Alles uit'](); return 'Alles gaat uit'; }
+  if (has(/^(alles uit)/)) { RUN['Alles uit'](); return 'Alles gaat uit'; }
+  if (has(/^(welterusten|slaap lekker|goedenacht)/)) { RUN.Welterusten(); return 'Slaap lekker'; }
+  const buy = String(text).match(/^\s*(?:zet|voeg|schrijf)\s+(.+?)\s+(?:toe\s+)?(?:op|aan|bij)\s+(?:de\s+|het\s+|mijn\s+)?(?:boodschappen(?:lijst(?:je)?)?|lijst(?:je)?)(?:\s+toe)?[.!]?\s*$/i); if (buy) { if (!getList()) return 'Er is nog geen boodschappenlijst. Maak hem aan bij Lijst op je thuisscherm.'; const l = buy[1].split(/\s*,\s*|\s+en\s+/i).filter(Boolean); addItems(l); return l.join(', ') + (l.length > 1 ? ' staan' : ' staat') + ' op de lijst'; }
+  if (getSpot() && has(/\b(slaaptimer|muziek|spotify)\b/) && (n > 0 || has(/half uur|halfuur|kwartier/)) && has(/\b(slaaptimer|over|na)\b/)) { const m = has(/anderhalf uur|anderhalfuur/) ? 90 : has(/half uur|halfuur/) ? 30 : has(/kwartier/) ? 15 : has(/\b(uur|uren)\b/) ? n * 60 : n; if (m > 240) return 'Kies hoogstens vier uur'; sleepMusic(Math.round(m)); return 'Muziek stopt over ' + mins(Math.round(m)); }
   if (has(/^(ik ga weg|we gaan weg|ik ben weg|tot straks|doei)\b/)) { setTimeout(() => ACT.sheet('weg'), 600); return 'Ik laat zien wat er nog aanstaat'; }
   if (has(/^goedemorgen|goede morgen/)) { RUN.Goedemorgen(); return 'Goedemorgen!'; }
   if (getXbox() && has(/\b(gamen|game)\b/) && !uit) { RUN.Gamen(); return 'Veel plezier met gamen'; }

@@ -117,5 +117,3 @@ ACT.widgetpin = () => N.pin();
 PAGES.widget = () => { const c = widgetChoices(), l = cfg.widget.filter((k) => c.some(([q]) => q === k)); return back('meer', 'Instellingen') + head('Widget') + `<section class="card"><div><h2>Kies tot vier knoppen</h2><p class="mu">De volgorde waarin je ze aantikt, is de volgorde op de widget.</p></div><div class="wrap">${c.map(([k, t]) => `<button class="pill" aria-pressed="${l.includes(k)}" ${act('widget', k)}>${l.includes(k) ? l.indexOf(k) + 1 + '. ' : ''}${esc(t)}</button>`).join('')}</div><p class="mu">Een kamer gaat aan of uit, afhankelijk van hoe hij nu staat. Buitenshuis werkt de widget als je bij Instellingen een adres voor buitenshuis hebt ingevuld.</p></section><button class="pill main" ${act('widgetpin')} ${l.length ? '' : 'disabled'}>Zet op mijn beginscherm</button>`; };
 
 document.addEventListener('change', (e) => { const { c, v } = e.target.dataset; if (c === 'sync') { setSync(v, v === 'bri' ? +e.target.value : e.target.value); artLast = ''; e.target.blur(); followArt(); render(); } });
-
-start();

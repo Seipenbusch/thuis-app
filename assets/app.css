@@ -89,7 +89,7 @@ input[type=range]{flex:1;width:100%;height:48px;margin:0;accent-color:var(--ink)
 .banner.soft{background:var(--sf2);color:var(--ink)}
 .login{height:100%;overflow:auto;display:grid;place-items:center;padding:24px}
 .login form{width:100%;max-width:400px;display:grid;gap:18px}
-#toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,20px);max-width:min(90vw,460px);padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:15px;opacity:0;pointer-events:none;transition:.2s}
+#toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,20px);width:max-content;max-width:min(90vw,460px);padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:15px;opacity:0;pointer-events:none;transition:.2s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 .today{justify-content:space-between;gap:20px}.today>button{display:flex;flex-direction:column;gap:18px;width:100%;text-align:left}.today .now b,.today .now .mu{display:block}.today .now b{font-size:17px;font-weight:500}
 .tt{font-size:56px;line-height:1;font-weight:500;letter-spacing:-.04em}.uren{display:flex;justify-content:space-between}.uren>span{display:flex;flex-direction:column;align-items:center;gap:6px}.uren b{font-weight:500}.today .tw+.ta{gap:10px;padding-top:18px;border-top:1px solid var(--ln)}
@@ -151,3 +151,9 @@ input[type=range]{flex:1;width:100%;height:48px;margin:0;accent-color:var(--ink)
  #toast{bottom:32px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.six{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.li{display:flex;align-items:center;gap:12px;min-height:48px;width:100%;text-align:left}.li>i{flex:none;width:24px;height:24px;border:2px solid var(--off);border-radius:8px;display:grid;place-items:center}.li>span{flex:1;overflow-wrap:anywhere}
+.li.done>i{background:var(--ink);border-color:var(--ink);color:var(--bg)}.li.done>span{color:var(--mu);text-decoration:line-through}
+.ls .li+.li,.ord+.ord{border-top:1px solid var(--ln)}
+.ord{display:flex;align-items:center;gap:8px;min-height:64px}.ord>b{flex:1;font-weight:500}.ord .rnd{display:grid;place-items:center}
+@media(min-width:840px){.six{grid-template-columns:repeat(6,minmax(0,1fr));align-items:stretch}.six>*{grid-column:span var(--n)}.six>*>.hero,.six>*>.card{height:100%}.six>*>.hero{max-height:none}}
