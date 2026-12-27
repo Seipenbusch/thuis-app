@@ -97,40 +97,9 @@ function powerCard() {
   return `<button class="card" style="text-align:left;justify-content:space-between" ${act('tab', 'energie')}><span class="sb"><h2>Stroom</h2><span class="mu">${st.impH ? nl(sum(st.impH)) + ' kWh vandaag' : ''}</span></span><span class="sb" style="align-items:flex-end"><span class="big">${w != null ? w.toLocaleString('nl-NL') + ' W' : '–'}</span>${spark ? `<span class="spark">${spark.map((v) => `<i style="height:${Math.max(3, (100 * v) / top)}%"></i>`).join('')}</span>` : ''}</span></button>`;
 }
 function roomsCard() { const l = rooms().filter((r) => r.lights.length); return l.length ? `<section class="card" style="gap:0;padding-block:12px"><h2 style="padding:8px 0">Lampen</h2>${l.map((r) => { const n = r.lights.filter(on).length; return `<div class="sb"><span>${esc(r.name)} <span class="mu">${n ? n + ' aan' : ''}</span></span>${sw(n, 'room', r.id, r.name + ' aan of uit')}</div>`; }).join('')}</section>` : ''; }
-/* naam, breedte in zesden, standaard aan, inhoud */
+/* naam, breedte in zesden, standaard aan; de tegels zelf staan in raster.js */
 const BLOCKS = {
-  weer: ['Weer', 4, 1, (o) => { const w = getWeather(); return w ? todayCard(w, o.includes('agenda')) : ''; }],
-  agenda: ['Agenda', 2, 1, (o) => (o.includes('weer') && getWeather() ? '' : todayCard(null, true))],
-  muziek: ['Muziek', 2, 1, () => { const s = getSpot(); return s ? musicSmall(s) : ''; }],
-  lijst: ['Boodschappen', 2, 1, () => listCard()],
-  stroom: ['Stroom', 2, 1, () => powerCard()],
-  koffie: ['Koffie', 2, 1, () => { const c = coffee(); return c ? coffeeCard(c) : ''; }],
-  warm: ['Verwarming', 2, 1, () => { const c = getClimate(); return c ? climateCard(c) : ''; }],
-  robot: ['Robotstofzuiger', 2, 1, () => vacCard()],
-  lampen: ['Lampen per kamer', 2, 0, () => roomsCard()],
-  tv: ['Televisie', 2, 0, () => { const t = getTv(); return t ? tvCard(t) : ''; }],
-  xbox: ['Xbox', 4, 0, () => { const x = getXbox(); return x ? hero(x) : ''; }],
-  ruimte: ['Ruimte met lamp', 2, 0, () => lampBlock()],
-  klok: ['Grote klok', 2, 0, () => clockBlock()]
+  weer: ['Weer', 0, 1], agenda: ['Agenda', 0, 1], muziek: ['Muziek', 0, 1], lijst: ['Boodschappen', 0, 1], stroom: ['Stroom', 0, 1], koffie: ['Koffie', 0, 1], warm: ['Verwarming', 0, 1], robot: ['Robotstofzuiger', 0, 1],
+  lampen: ['Lampen per kamer', 0, 0], tv: ['Televisie', 0, 0], xbox: ['Xbox', 0, 0], ruimte: ['Ruimte met lamp', 0, 0], klok: ['Grote klok', 0, 0]
 };
 const layout = () => { const l = (cfg.home || []).filter((q) => BLOCKS[q.k]); return [...l, ...Object.keys(BLOCKS).filter((k) => !l.some((q) => q.k === k)).map((k) => ({ k, on: !!BLOCKS[k][2] }))]; };
-/* Vult rijen van zes en rekt de laatste blokken op, zodat er geen gaten vallen. */
-function packRows(l) {
-  const rows = []; let r = [], n = 0;
-  for (const q of l) { if (n + q.n > 6) { rows.push(r); r = []; n = 0; } r.push(q); n += q.n; }
-  if (r.length) { const p = rows[rows.length - 1]; if (r.length === 1 && r[0].n === 2 && p && p.length === 3) r.unshift(p.pop()); rows.push(r); }
-  for (const q of rows) { const t = q.reduce((a, b) => a + b.n, 0); if (t < 6) { if (q.length === 1) q[0].n = 6; else for (const b of q) b.n = 6 / q.length; } }
-  return rows.flat();
-}
-function homeGrid() {
-  const y = layout().filter((q) => q.on), o = y.map((q) => q.k), l = packRows(y.map(({ k, n }) => ({ k, n: n || BLOCKS[k][1], h: BLOCKS[k][3](o) })).filter((q) => q.h));
-  if (!l.length) return `<section class="card"><h2>Je thuisscherm is leeg</h2><p class="mu">Kies welke blokken je wilt zien. Apparaten koppel je in Home Assistant.</p><button class="pill main" ${act('tab', 'indeling')}>Thuisscherm indelen</button></section>`;
-  return `<div class="six">${l.map((q) => `<div data-k="b-${q.k}" style="--n:${q.n};display:grid">${q.h}</div>`).join('')}</div>`;
-}
-const saveHome = (l) => { cfg.home = l; save('cfg', cfg); render(); };
-ACT.blokaan = (k) => saveHome(layout().map((q) => (q.k === k ? { ...q, on: !q.on } : q)));
-ACT.blok = (v) => { const [k, d] = split(v), l = layout(), i = l.findIndex((q) => q.k === k), j = i + +d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; saveHome(l); };
-const WIDTH = { 2: 'Smal', 3: 'Half', 4: 'Breed', 6: 'Vol' };
-ACT.blokn = (k) => saveHome(layout().map((q) => (q.k === k ? { ...q, n: { 2: 3, 3: 4, 4: 6, 6: 2 }[q.n || BLOCKS[k][1]] } : q)));
-ACT.blokreset = () => saveHome([]);
-PAGES.indeling = () => { const l = layout(); return back('meer', 'Instellingen') + head('Thuisscherm indelen') + `<section class="card" style="gap:0;padding-block:8px">${l.map((q, i) => { const n = BLOCKS[q.k][0]; return `<div class="ord" data-k="o-${q.k}"><b>${n}</b><button class="pill only-wide" aria-label="${n}, breedte ${WIDTH[q.n || BLOCKS[q.k][1]]}" ${act('blokn', q.k)}>${WIDTH[q.n || BLOCKS[q.k][1]]}</button><button class="rnd" aria-label="${n} omhoog" ${act('blok', q.k + '|-1')} ${i ? '' : 'disabled'}>${svg(XI.up, 20)}</button><button class="rnd" aria-label="${n} omlaag" ${act('blok', q.k + '|1')} ${i < l.length - 1 ? '' : 'disabled'}>${svg(XI.down, 20)}</button>${sw(q.on, 'blokaan', q.k, n + ' tonen')}</div>`; }).join('')}</section><p class="mu">Dit geldt alleen voor dit toestel, dus je tablet en telefoon mogen verschillen. Staan weer en agenda allebei aan, dan delen ze één blok. Blokken rekken mee als er in een rij ruimte over is.</p><button class="pill" ${act('blokreset')}>Zet de standaard terug</button>`; };

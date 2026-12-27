@@ -1,3 +1,3 @@
-Robotstofzuiger: starten, pauzeren, terug naar het station en zuigkracht
-Laat de robot stofzuigen zodra je weggaat
-Ook te bedienen met je stem
+Je thuisscherm is nu een raster: houd een tegel ingedrukt, sleep hem en maak hem groter of kleiner
+Losse tegels voor kamers, lampen, scènes en metingen
+Tablet en telefoon hebben elk hun eigen indeling

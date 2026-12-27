@@ -101,10 +101,6 @@ async function loadAgenda(force) {
 const eventsOn = (d) => (ui.events || []).filter((e) => { const n = new Date(d); n.setDate(n.getDate() + 1); return e.s < n && (e.e > d || (e.s >= d && e.s.getTime() === e.e.getTime())); });
 const clock = (d) => d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
 const evRow = (e, d, place) => `<span class="ev"><span>${e.all || e.s < d ? 'Hele dag' : clock(e.s)}</span><span style="color:inherit"><b style="display:block">${esc(e.t)}</b>${place && e.where ? `<span>${esc(e.where)}</span>` : ''}</span></span>`;
-function agendaPart() {
-  if (!ui.events) return ''; const now = new Date(), a = eventsOn(day0()).filter((e) => e.all || e.e > now), b = eventsOn(day0(-1)), use = a.length ? a : b, d = a.length ? day0() : day0(-1);
-  return `<button class="ta" ${act('tab', 'agenda')}><span class="sb"><h2>${a.length ? 'Vandaag' : b.length ? 'Morgen' : 'Agenda'}</h2><span class="mu">${use.length > 3 ? '+ ' + (use.length - 3) + ' meer' : ''}</span></span><span style="display:grid;gap:8px">${use.length ? use.slice(0, 3).map((e) => evRow(e, d)).join('') : '<span class="mu">Vandaag en morgen niets gepland</span>'}</span></button>`;
-}
 PAGES.agenda = () => back('thuis', 'Thuis') + head('Agenda') + ([0, 1, 2, 3, 4, 5, 6].map((i) => { const d = day0(-i), l = eventsOn(d); return l.length ? `<section class="card"><h2>${i === 1 ? 'Morgen' : esc(dayName(d))}<span class="mu" style="font-weight:400"> ${esc(d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' }))}</span></h2>${l.map((e) => evRow(e, d, true)).join('')}</section>` : ''; }).join('') || '<section class="card"><p class="mu">De komende zeven dagen staat er niets gepland.</p></section>');
 
 /* ---------- stroomprijzen ---------- */

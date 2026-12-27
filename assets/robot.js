@@ -26,5 +26,3 @@ function vacSay(t) {
   const [k, bit, a] = /station|terug|naar huis|\bbasis\b/.test(t) ? ['return_to_base', VAC.HOME, 'Robot gaat terug naar het station'] : /pauz|\bstop|\buit\b/.test(t) ? (can(v, VAC.PAUSE) ? ['pause', VAC.PAUSE, 'Robot is gepauzeerd'] : ['stop', VAC.STOP, 'Robot is gestopt']) : /waar|zoek/.test(t) ? ['locate', VAC.FIND, 'Robot laat zich horen'] : ['start', VAC.START, 'Robot gaat stofzuigen'];
   if (!can(v, bit)) return 'Dat kan deze robot niet via Home Assistant'; svc('vacuum', k, v); return a;
 }
-
-start();
