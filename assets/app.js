@@ -430,10 +430,16 @@ const days = () => ((ui.fc && ui.fc.daily) || []).filter((d) => new Date(d.datet
 const hours = () => ((ui.fc && ui.fc.hourly) || []).filter((d) => new Date(d.datetime) > Date.now() - 36e5).slice(0, 24);
 const dayName = (d) => (sameDay(d, day0()) ? 'Vandaag' : d.toLocaleDateString('nl-NL', { weekday: 'long' }).replace(/^./, (c) => c.toUpperCase()));
 const night = (c, t) => { const n = S['sun.sun'] && at('sun.sun'), h = t.getHours(), up = n && n.next_rising ? new Date(n.next_rising) : null, dn = n && n.next_setting ? new Date(n.next_setting) : null, m = (x) => x.getHours() * 60 + x.getMinutes(), dark = up && dn ? m(t) < m(up) || m(t) >= m(dn) : h < 7 || h >= 20; return !dark ? c : c === 'sunny' ? 'clear-night' : c === 'partlycloudy' ? 'half-nacht' : c; };
-function weatherCard(w) {
-  const a = at(w), d = days(), t = d.find((x) => sameDay(new Date(x.datetime), day0())), next = d.filter((x) => new Date(x.datetime) >= day0(-1)).slice(0, 3);
-  if (!live(w)) return `<section class="card"><div><h2>Weer</h2><p class="mu">Niet bereikbaar</p></div></section>`;
-  return `<button class="card" style="text-align:left;justify-content:space-between" ${act('tab', 'weer')}><span class="sb"><h2>${esc(wxText(S[w].state))}</h2><span class="mu">${t ? deg(t.temperature) + (t.templow != null ? ' / ' + deg(t.templow) : '') : ''}</span></span><span class="sb"><span style="display:flex;align-items:center;gap:10px">${wxIcon(night(S[w].state, new Date()), 44)}<span class="big">${deg(a.temperature)}</span></span><span class="wxd">${next.map((x) => `<span><span class="mu">${esc(new Date(x.datetime).toLocaleDateString('nl-NL', { weekday: 'short' }))}</span>${wxIcon(x.condition, 24)}<b>${deg(x.temperature)}</b></span>`).join('')}</span></span></button>`;
+/* Groot blok op het thuisscherm: het weer met daaronder de agenda. */
+function todayCard(w) {
+  const ag = agendaPart(); if (!w && !ag) return ''; let wx = '';
+  if (w && !live(w)) wx = '<div><h2>Weer</h2><p class="mu">Niet bereikbaar</p></div>';
+  else if (w) {
+    const a = at(w), d = days(), t = d.find((x) => sameDay(new Date(x.datetime), day0())), h = hours().filter((x) => new Date(x.datetime) > Date.now()).filter((_, n) => n % 2 === 0).slice(0, 6);
+    const cells = h.length ? h.map((x) => { const q = new Date(x.datetime); return [q.getHours() + ':00', night(x.condition, q), x.temperature]; }) : d.filter((x) => new Date(x.datetime) >= day0(-1)).slice(0, 5).map((x) => [new Date(x.datetime).toLocaleDateString('nl-NL', { weekday: 'short' }), x.condition, x.temperature]);
+    wx = `<button class="tw" ${act('tab', 'weer')}><span class="now">${wxIcon(night(S[w].state, new Date()), 76)}<span class="tt">${deg(a.temperature)}</span><span><b>${esc(wxText(S[w].state))}</b>${t ? `<span class="mu">${deg(t.temperature)}${t.templow != null ? ' / ' + deg(t.templow) : ''} vandaag</span>` : ''}</span></span>${cells.length ? `<span class="uren">${cells.map(([n, c, v]) => `<span><span class="mu">${esc(n)}</span>${wxIcon(c, 28)}<b>${deg(v)}</b></span>`).join('')}</span>` : ''}</button>`;
+  }
+  return `<section class="card today" data-k="vandaag">${wx}${ag}</section>`;
 }
 
 /* ---------- games en playlists ---------- */
@@ -446,7 +452,7 @@ let exT = {};
 async function extras() {
   const x = getXbox(), s = getSpot(), old = (k) => Date.now() - (exT[k] || 0) > 600000;
   if (x && playerOn(x) && old('x')) { exT.x = Date.now(); browse(x, (c) => /^game/i.test(c.media_content_id || '')).then((l) => { ui.games = l; render(); }, () => { exT.x = 0; }); }
-  if (s && live(s) && can(s, 131072) && old('s')) { exT.s = Date.now(); browse(s, (c) => /current_user_playlists/.test(c.media_content_type + c.media_content_id)).then((l) => { ui.lists = l; save('lists', l); render(); }, () => {}); }
+  if (s && live(s) && can(s, 131072) && old('s')) { exT.s = Date.now(); browse(s, (c) => /current_user_playlists/.test(c.media_content_type + c.media_content_id)).then((l) => { ui.lists = l; save('lists', l); render(); }, () => { exT.s = Date.now() - 540000; }); }
 }
 
 /* ---------- updates ---------- */
@@ -549,9 +555,9 @@ const sum = (l) => l.reduce((a, b) => a + b, 0);
 const PAGES = {
   thuis() {
     const h = new Date().getHours(), x = getXbox(), s = getSpot(), t = getTv(), cl = getClimate(), c = coffee(), m = meters(), w = powerNow(m), st = ui.stats, wx = getWeather();
-    const big = x ? hero(x) : t ? tvCard(t) : '', mus = s ? musicSmall(s) : '';
+    const big = todayCard(wx), mus = s ? musicSmall(s) : '';
     const spark = st.impH ? st.impH.slice(Math.max(0, h - 11), Math.max(12, h + 1)) : null, top = spark ? Math.max(0.05, ...spark) : 1;
-    const small = [wx ? weatherCard(wx) : '', agendaCard(), w == null && !st.impH ? priceCard() : '', w != null || st.impH ? `<button class="card" style="text-align:left;justify-content:space-between" ${act('tab', 'energie')}><span class="sb"><h2>Stroom</h2><span class="mu">${st.impH ? nl(sum(st.impH)) + ' kWh vandaag' : ''}</span></span><span class="sb" style="align-items:flex-end"><span class="big">${w != null ? w.toLocaleString('nl-NL') + ' W' : '–'}</span>${spark ? `<span class="spark">${spark.map((v) => `<i style="height:${Math.max(3, (100 * v) / top)}%"></i>`).join('')}</span>` : ''}</span></button>` : '', c ? coffeeCard(c) : '', cl ? climateCard(cl) : ''].filter(Boolean);
+    const small = [w == null && !st.impH ? priceCard() : '', w != null || st.impH ? `<button class="card" style="text-align:left;justify-content:space-between" ${act('tab', 'energie')}><span class="sb"><h2>Stroom</h2><span class="mu">${st.impH ? nl(sum(st.impH)) + ' kWh vandaag' : ''}</span></span><span class="sb" style="align-items:flex-end"><span class="big">${w != null ? w.toLocaleString('nl-NL') + ' W' : '–'}</span>${spark ? `<span class="spark">${spark.map((v) => `<i style="height:${Math.max(3, (100 * v) / top)}%"></i>`).join('')}</span>` : ''}</span></button>` : '', c ? coffeeCard(c) : '', cl ? climateCard(cl) : ''].filter(Boolean);
     const sc = Object.keys(RUN).filter((n) => n !== 'Gamen' || x).filter((n) => n !== 'Film' || t).filter((n) => n !== 'Goedemorgen' || h < 12 || cfg.act.Goedemorgen).sort((p, q) => (q === 'Goedemorgen' && h < 12) - (p === 'Goedemorgen' && h < 12));
     return head(h < 6 ? 'Goedenacht' : h < 12 ? 'Goedemorgen' : h < 18 ? 'Goedemiddag' : 'Goedenavond', `<span class="hd"><span class="mu">${status()}</span><button class="rnd" aria-label="Timer" ${act('sheet', 'timer')}>${svg(XI.timer, 22)}</button><button class="rnd" aria-label="Praat of typ een opdracht" ${act('sheet', 'praat')}>${svg(XI.mic, 22)}</button></span>`)
       + holidayBar() + timerRow()
