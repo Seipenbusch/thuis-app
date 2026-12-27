@@ -210,6 +210,17 @@ public final class Scherm extends Activity {
             runOnUiThread(new Runnable() { @Override public void run() { donker = d; balken(); } });
         }
 
+        /** Vraagt de tv in het eigen netwerk naar zijn apps, of opent er een. */
+        @JavascriptInterface public void tv(final String id, final String wat, final String ip, final String ids) {
+            if (!eigen) return;
+            new Thread() {
+                @Override public void run() {
+                    final String js = "window.onTv&&onTv(" + JSONObject.quote(id) + "," + Tele.doe(wat, ip, ids) + ")";
+                    runOnUiThread(new Runnable() { @Override public void run() { if (eigen && !isDestroyed()) web.evaluateJavascript(js, null); } });
+                }
+            }.start();
+        }
+
         @JavascriptInterface public void tint(final String b, final String o) {
             if (!eigen || !b.matches("#[0-9a-fA-F]{6}") || !o.matches("#[0-9a-fA-F]{6}")) return;
             runOnUiThread(new Runnable() { @Override public void run() { boven = Color.parseColor(b); onder = Color.parseColor(o); balken(); } });

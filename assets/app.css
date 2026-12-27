@@ -117,9 +117,9 @@ input[type=range]{flex:1;width:100%;height:48px;margin:0;accent-color:var(--on,v
 .rc p{font-size:clamp(18px,2.2vw,28px);color:#c4c4be}.rw{display:flex;align-items:center;gap:12px;margin-top:18px;font-size:clamp(18px,2.2vw,28px)}
 .rm{width:min(34vw,300px);min-width:180px}.rm img{width:100%;border-radius:18px;display:block;margin-bottom:14px}.rm b{display:block;font-size:20px;font-weight:600}.rm span{color:#c4c4be}
 #rust.nacht{color:#8c8c86}#rust.nacht p,#rust.nacht .rm span{color:#6c6c67}#rust.nacht img,#rust.nacht svg{opacity:.35}#rust.nacht>img{display:none}
-.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-.app{position:relative;overflow:hidden;aspect-ratio:16/9;padding:12px 14px;border-radius:14px;color:#fff;text-align:left;display:flex;align-items:flex-end}
-.app b{font-size:18px;line-height:1.15;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:8px}
+.app{position:relative;overflow:hidden;height:72px;padding:10px 12px;border-radius:min(var(--r,14px),16px);color:#fff;text-align:left;display:flex;align-items:flex-end}
+.app b{font-size:15px;line-height:1.15;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .app img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ghost{background:none;color:var(--mu)}
 .wrap{display:flex;flex-wrap:wrap;gap:8px}
@@ -205,3 +205,5 @@ html{background:var(--bg)}.scene body{background:transparent}
 .weg{position:absolute;top:-8px;left:-8px;z-index:2;width:44px;height:44px;display:grid;place-items:center}.weg svg{width:30px;height:30px;padding:7px;border-radius:15px;background:var(--ink);color:var(--bg)}
 .hoek{position:absolute;right:-8px;bottom:-8px;z-index:2;width:48px;height:48px;touch-action:none;cursor:nwse-resize}.hoek::before{content:"";position:absolute;right:12px;bottom:12px;width:20px;height:20px;border:solid var(--on,var(--ink));border-width:0 5px 5px 0;border-bottom-right-radius:14px}
 .schik[data-nav] nav{display:none!important}
+.rec{display:flex;align-items:center;gap:12px;width:100%;height:54px;text-align:left}.rec .art{width:44px;height:44px;flex:none;border-radius:8px}.rec b{flex:1;min-width:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in0 .apps,.in0 .fill{flex:none}
