@@ -307,12 +307,23 @@ public final class Scherm extends Activity {
             catch (OutOfMemoryError e) { Film.sluit(); return "FOUT Te weinig geheugen"; }
         }
 
-        /** Spreekt een rij zinnen in met de Nederlandse stem van Android. */
-        @JavascriptInterface public void zeg(final String id, final String zinnen) {
+        /** Haalt één ingesproken zin op bij Home Assistant. Andere adressen mogen niet. */
+        @JavascriptInterface public void zin(final String id, final String adres) {
+            if (!eigen) return;
+            new Thread() { @Override public void run() {
+                String g = "";
+                try { if (adres.matches("https?://[A-Za-z0-9.:\\[\\]-]+/api/tts_proxy/[A-Za-z0-9_.-]+")) g = Base64.encodeToString(Bron.bytes(adres, 6000000), Base64.NO_WRAP); } catch (Exception e) { /* dan zonder geluid */ }
+                js("window.onZin&&onZin(" + JSONObject.quote(id) + ",'" + g + "')");
+            } }.start();
+        }
+
+        /** Spreekt zinnen in met een Nederlandse stem van Android. Zonder zinnen komt er een lijst met stemmen terug. */
+        @JavascriptInterface public void zeg(final String id, final String wens) {
             if (!eigen) return;
             runOnUiThread(new Runnable() { @Override public void run() {
                 try {
-                    new Stem(Scherm.this, new org.json.JSONArray(zinnen), new Stem.Melder() {
+                    new Stem(Scherm.this, new JSONObject(wens), new Stem.Melder() {
+                        @Override public void lijst(String l) { js("window.onStemmen&&onStemmen(" + l + ")"); }
                         @Override public void stuk(int i, String g) { js("window.onZeg&&onZeg(" + JSONObject.quote(id) + "," + i + ",'" + g + "')"); }
                     });
                 } catch (Exception e) { js("window.onZeg&&onZeg(" + JSONObject.quote(id) + ",-1,'')"); }

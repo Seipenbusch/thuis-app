@@ -4,17 +4,21 @@ import android.content.Context;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import android.util.Base64;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.util.Locale;
 import org.json.JSONArray;
+import org.json.JSONObject;
 
 /** Laat Android zinnen inspreken en geeft het geluid terug, zodat het in het filmpje kan. */
 final class Stem extends UtteranceProgressListener implements TextToSpeech.OnInitListener {
-    interface Melder { void stuk(int nummer, String geluid); }
+    interface Melder { void stuk(int nummer, String geluid); void lijst(String stemmen); }
     private final JSONArray zinnen;
+    private final String stem;
+    private final float tempo, hoogte;
     private final Melder melder;
     private final File map;
     private final String merk = "dag" + System.nanoTime();
@@ -22,12 +26,27 @@ final class Stem extends UtteranceProgressListener implements TextToSpeech.OnIni
     private boolean klaar = false;
     private int nog;
 
-    Stem(Context c, JSONArray zinnen, Melder melder) {
-        this.zinnen = zinnen;
+    Stem(Context c, JSONObject wens, Melder melder) {
+        zinnen = wens.optJSONArray("zinnen") == null ? new JSONArray() : wens.optJSONArray("zinnen");
+        stem = wens.optString("stem");
+        tempo = grens(wens.optDouble("tempo", 1));
+        hoogte = grens(wens.optDouble("hoogte", 1));
         this.melder = melder;
         map = c.getCacheDir();
         nog = zinnen.length();
         tts = new TextToSpeech(c.getApplicationContext(), this);
+    }
+
+    private static float grens(double v) { return (float) Math.max(0.6, Math.min(1.5, v)); }
+
+    /** De Nederlandse stemmen die dit toestel kent. */
+    private String lijst() {
+        JSONArray l = new JSONArray();
+        try {
+            for (Voice v : tts.getVoices()) if (v.getLocale() != null && v.getLocale().getLanguage().equals("nl"))
+                l.put(new JSONObject().put("n", v.getName()).put("land", v.getLocale().getCountry()).put("q", v.getQuality()).put("net", v.isNetworkConnectionRequired()).put("weg", v.getFeatures() != null && v.getFeatures().contains("notInstalled")));
+        } catch (Exception e) { /* dan alleen de gewone stem */ }
+        return l.toString();
     }
 
     @Override public void onInit(int stand) {
@@ -35,7 +54,11 @@ final class Stem extends UtteranceProgressListener implements TextToSpeech.OnIni
             if (stand != TextToSpeech.SUCCESS) { stop(); return; }
             int t = tts.setLanguage(new Locale("nl", "NL"));
             if (t < 0) t = tts.setLanguage(new Locale("nl"));
-            if (t < 0 || nog == 0) { stop(); return; }
+            if (nog == 0) { melder.lijst(stand == TextToSpeech.SUCCESS && t >= 0 ? lijst() : "[]"); stop(); return; }
+            if (t < 0) { stop(); return; }
+            if (!stem.isEmpty()) try { for (Voice v : tts.getVoices()) if (v.getName().equals(stem)) { tts.setVoice(v); break; } } catch (Exception e) { /* dan de gewone stem */ }
+            tts.setSpeechRate(tempo);
+            tts.setPitch(hoogte);
             tts.setOnUtteranceProgressListener(this);
             for (int i = 0; i < zinnen.length(); i++)
                 if (tts.synthesizeToFile(zinnen.optString(i), new Bundle(), bestand(i), String.valueOf(i)) != TextToSpeech.SUCCESS) af(i, "");

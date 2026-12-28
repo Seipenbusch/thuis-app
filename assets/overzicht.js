@@ -186,16 +186,60 @@ async function maker(tl, m, start) {
 }
 
 /* ---------- stem ---------- */
-const zegW = {}; let zegN = 1;
+const zegW = {}, zinW = {}; let zegN = 1;
 window.onZeg = (id, i, g) => { const p = zegW[id]; if (p) p(i, g); };
-/* Laat Android de zinnen inspreken. Zonder Nederlandse stem komt er niets terug en blijft het filmpje stil. */
-async function spreek(l) {
-  if (!N || !N.zeg || !window.OfflineAudioContext) return null; const id = String(zegN++), ruw = [];
-  await new Promise((ok) => { const t = setTimeout(ok, 30000); zegW[id] = (i, g) => { if (i < 0) { clearTimeout(t); ok(); } else ruw[i] = g; }; N.zeg(id, JSON.stringify(l)); }); delete zegW[id]; if (!ruw.some(Boolean)) return null;
-  const ac = new OfflineAudioContext(1, 1, 48000), uit = []; for (let i = 0; i < l.length; i++) { try { uit[i] = ruw[i] ? await ac.decodeAudioData(Uint8Array.from(atob(ruw[i]), (q) => q.charCodeAt(0)).buffer) : null; } catch { uit[i] = null; } } return uit.some(Boolean) ? uit : null;
+window.onZin = (id, g) => { const p = zinW[id]; delete zinW[id]; if (p) p(g); };
+window.onStemmen = (l) => { ui.stemmen = l; soon(); };
+const haalZin = (u) => new Promise((ok) => { const id = String(zegN++); zinW[id] = ok; N.zin(id, u); setTimeout(() => window.onZin(id, ''), 30000); });
+/* Welke stemmen er zijn: die van dit toestel en die van spraakdiensten in Home Assistant. */
+let stemT = 0;
+async function loadStem() {
+  if (Date.now() - stemT < 60000) return; stemT = Date.now(); if (N && N.zeg) N.zeg('lijst', JSON.stringify({ zinnen: [] }));
+  const r = await call('tts/engine/list', { language: 'nl' }).catch(() => null), l = []; for (const p of (r && r.providers) || []) { const t = p.supported_languages || []; const taal = t.find((x) => /^nl[-_]nl$/i.test(x)) || t.find((x) => /^nl$/i.test(x)) || t.find((x) => /^nl/i.test(x)); if (!taal || p.deprecated) continue; const v = await call('tts/engine/voices', { engine_id: p.engine_id, language: taal }).catch(() => null); l.push({ id: p.engine_id, taal, n: S[p.engine_id] ? name(p.engine_id) : p.name || p.engine_id, v: ((v && v.voices) || []).map((x) => [x.voice_id, x.name]) }); }
+  ui.haspraak = l; render();
+}
+/* De butler spreekt met u. Alleen het begin van een zin verandert, zodat namen in je agenda heel blijven. */
+function butler(z, x, aan) {
+  const a = aan ? ', ' + aan : ''; if (x.s === 'begin') { const d = z.replace(/^.*?\. /, ''); return `${x.kop}${a}. ${d}`; }
+  if (x.s === 'slot') return { 'Welterusten!': `Ik wens u een goede nachtrust${a}.`, 'Een fijne avond!': `Dat was alles${a}. Ik wens u een aangename avond.`, 'Een fijne middag!': `Dat was alles${a}. Ik wens u een aangename middag.` }[z] || `Dat was alles${a}. Ik wens u een voorspoedige dag.`;
+  return z.replace(/^Het is (.*?gra(?:den|ad))\./, 'Buiten is het $1.').replace(/Neem een paraplu mee\.$/, 'Een paraplu lijkt mij verstandig.').replace(/^Je hebt /, 'U heeft ').replace(/^Je kunt /, 'Desgewenst kunt u ').replace(/^Alles staat uit\.$/, 'Alle apparaten staan uit.').replace(/^In huis is alles in orde\.$/, 'In huis is alles naar behoren.');
+}
+const stijl = (l) => { const o = tvOpt(); return o.stijl === 'butler' ? l.map((x) => ({ ...x, zeg: butler(x.zeg, x, (o.aan || '').trim()) })) : l; };
+/* Spreekt de zinnen in met de gekozen stem. Lukt Home Assistant niet, dan neemt het toestel het over. */
+async function spreek(l, o = tvOpt()) {
+  if (!N || !N.zeg || !window.OfflineAudioContext) return null; let ruw = []; ui.stemfout = '';
+  if (o.bron) {
+    if (!ui.haspraak) { stemT = 0; await loadStem(); } const e = (ui.haspraak || []).find((x) => x.id === o.bron);
+    if (e && N.zin) for (let i = 0; i < l.length; i++) try {
+      const q = [['message', l[i]], ['language', e.taal], ...(o.stemh && e.v.some((v) => v[0] === o.stemh) ? [['tts_options', JSON.stringify({ voice: o.stemh })]] : [])].map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&'), r = await call('media_source/resolve_media', { media_content_id: `media-source://tts/${e.id}?${q}` });
+      ruw[i] = await haalZin(/^https?:/.test(r.url) ? r.url : url + r.url); if (!ruw[i]) throw new Error('De spraakdienst gaf geen geluid terug');
+    } catch (x) { ui.stemfout = x.message; ruw = []; break; } else ui.stemfout = 'De gekozen stem is niet gevonden in Home Assistant';
+  }
+  if (!ruw.some(Boolean)) { const id = String(zegN++); ruw = []; await new Promise((ok) => { const t = setTimeout(ok, 45000); zegW[id] = (i, g) => { if (i < 0) { clearTimeout(t); ok(); } else ruw[i] = g; }; N.zeg(id, JSON.stringify({ zinnen: l, stem: o.stema || '', tempo: +o.tempo || 1, hoogte: +o.hoogte || 1 })); }); delete zegW[id]; }
+  if (!ruw.some(Boolean)) return null; const ac = new OfflineAudioContext(1, 1, 48000), uit = [];
+  for (let i = 0; i < l.length; i++) { try { const b = ruw[i] ? await ac.decodeAudioData(Uint8Array.from(atob(ruw[i]), (q) => q.charCodeAt(0)).buffer) : null; uit[i] = b && (await klankkleur(b, o.galm)); } catch { uit[i] = null; } } return uit.some(Boolean) ? uit : null;
+}
+/* Maakt de stem gelijkmatig van sterkte en, als je dat wilt, met een lichte galm alsof hij in de kamer staat. */
+async function klankkleur(b, galm) {
+  const n = b.length + (galm ? 14400 : 0), ac = new OfflineAudioContext(1, n, 48000), s = ac.createBufferSource(), f = (type, hz, g, q) => { const x = ac.createBiquadFilter(); x.type = type; x.frequency.value = hz; if (g != null) x.gain.value = g; if (q) x.Q.value = q; return x; }; s.buffer = b; let e = f('highpass', 70); s.connect(e);
+  if (galm) { const w = f('lowshelf', 190, 2.5), p = f('peaking', 3200, 2.5, 0.9), k = ac.createDynamicsCompressor(); k.threshold.value = -22; k.ratio.value = 2.5; e.connect(w); w.connect(p); p.connect(k); const im = ac.createBuffer(1, 14400, 48000), d = im.getChannelData(0); let r = 7; for (let i = 480; i < d.length; i++) { r = (r * 16807) % 2147483647; d[i] = (r / 1073741823.5 - 1) * Math.pow(1 - i / d.length, 3); } const c = ac.createConvolver(), m = ac.createGain(); m.gain.value = 0.16; c.buffer = im; k.connect(c); c.connect(m); m.connect(ac.destination); e = k; }
+  e.connect(ac.destination); s.start(); const u = await ac.startRendering(), d = u.getChannelData(0); let top = 0; for (const v of d) if (Math.abs(v) > top) top = Math.abs(v); if (top > 0.001) { const g = Math.min(6, 0.8 / top); for (let i = 0; i < d.length; i++) d[i] *= g; } return u;
+}
+/* Eén proefzin met de stem zoals hij nu staat ingesteld. */
+let proefAc = null;
+ACT.stemproef = async () => {
+  if (ui.proef) return; ui.proef = true; render(); try { const o = tvOpt(), z = o.stijl === 'butler' ? `Goedemorgen${o.aan ? ', ' + o.aan : ''}. Buiten is het vijf graden. U heeft vandaag vier afspraken, de eerste om half tien.` : 'Goedemorgen. Het is vijf graden. Je hebt vandaag vier afspraken, de eerste om half tien.', g = await spreek([z], o); if (!g) throw new Error('Deze stem geeft geen geluid'); if (proefAc) proefAc.close(); const ac = (proefAc = new AudioContext()), s = ac.createBufferSource(); s.buffer = g[0]; s.connect(ac.destination); s.start(); if (ui.stemfout) toast(ui.stemfout + '. Je hoort de stem van dit toestel.'); } catch (e) { toast(e.message); } ui.proef = false; render();
+};
+function stemKaart() {
+  const o = tvOpt(), op = (v, n, c) => `<option value="${esc(v)}" ${String(v) === String(c ?? '') ? 'selected' : ''}>${esc(n)}</option>`, fld = (t, h) => `<label class="field">${t}${h}</label>`, sel = (k, h) => `<select id="mo-${k}" data-mo="o:${k}">${h}</select>`, H = ui.haspraak || [], e = H.find((x) => x.id === o.bron);
+  const A = [...(ui.stemmen || [])].filter((v) => !v.weg).sort((a, b) => b.q - a.q || a.n.localeCompare(b.n)); let nr = 0, nb = 0; const vn = (v) => (v.land === 'BE' ? 'Vlaamse stem ' + ++nb : 'Stem ' + ++nr) + (v.net ? ', via internet' : '');
+  return `<section class="card"><div class="sb"><h2>Stem</h2>${sw(o.stem, 'tvo', 'stem', 'Voorlezen')}</div>${!o.stem ? '' : `${fld('Stem van', sel('bron', op('', 'Dit toestel', o.bron) + H.map((x) => op(x.id, x.n, o.bron)).join('') + (o.bron && !e ? op(o.bron, 'Niet gevonden: ' + o.bron, o.bron) : '')))}
+${e ? (e.v.length ? fld('Welke stem', sel('stemh', op('', 'Standaard', o.stemh) + e.v.map(([v, n]) => op(v, n, o.stemh)).join(''))) : '') : (A.length ? fld('Welke stem', sel('stema', op('', 'Standaard', o.stema) + A.map((v) => op(v.n, vn(v), o.stema)).join(''))) : '') + `<div class="prset" style="grid-template-columns:repeat(2,minmax(0,1fr))">${fld('Tempo', sel('tempo', [[0.85, 'Rustig'], [0.93, 'Iets rustiger'], [1, 'Normaal'], [1.1, 'Vlot']].map(([v, n]) => op(v, n, o.tempo || 1)).join('')))}${fld('Klank', sel('hoogte', [[0.8, 'Diep'], [0.9, 'Lager'], [1, 'Normaal'], [1.1, 'Hoger']].map(([v, n]) => op(v, n, o.hoogte || 1)).join('')))}</div>`}
+${fld('Manier van praten', sel('stijl', op('', 'Gewoon', o.stijl) + op('butler', 'Butler', o.stijl)))}${o.stijl === 'butler' ? fld('Spreekt je aan met', `<input id="mo-aan" data-mo="o:aan" maxlength="24" value="${esc(o.aan || '')}" placeholder="Bijvoorbeeld meneer, mevrouw of je naam" autocomplete="off">`) : ''}<div class="sb"><div><b style="font-weight:500">Ruimtelijk geluid</b><p class="mu">Een vollere stem met lichte galm</p></div>${sw(o.galm, 'tvo', 'galm', 'Ruimtelijk geluid')}</div><button class="pill" ${act('stemproef')} ${ui.proef ? 'disabled' : ''}>${ui.proef ? 'Stem ophalen' : 'Luister'}</button>
+<p class="mu">${e ? 'De gesproken zinnen, ook over je agenda, gaan naar deze spraakdienst.' : 'Stemmen via internet klinken vaak beter, maar sturen de zinnen naar de maker van de spraak-app.'}</p>`}</section>`;
 }
 /* Alle zinnen op hun plek in één spoor, mono op 48 kHz. */
-function spoor(tl, g, sec) { const p = new Float32Array(Math.ceil(sec * 48000)); tl.forEach((x, i) => { if (!g[i]) return; const d = g[i].getChannelData(0), v = Math.round((x.a + 0.45) * 48000); p.set(d.subarray(0, Math.max(0, p.length - v)), v); }); return p; }
+function spoor(tl, g, sec) { const p = new Float32Array(Math.ceil(sec * 48000)); tl.forEach((x, i) => { if (!g[i]) return; const d = g[i].getChannelData(0), v = Math.round((x.a + 0.45) * 48000); for (let k = 0; k < d.length && v + k < p.length; k++) p[v + k] = Math.max(-1, Math.min(1, p[v + k] + d[k])); }); return p; }
 
 /* ---------- mp4 ---------- */
 const beU = (...a) => { const b = new Uint8Array(a.length * 4), v = new DataView(b.buffer); a.forEach((x, i) => v.setUint32(i * 4, x >>> 0)); return b; };
@@ -271,7 +315,7 @@ async function toonTv(id, vanzelf) {
   const was = t && playerOn(t); if (vanzelf && (was || tvBezig())) return; if (!vanzelf && tvBezig() && !confirm('Er speelt al iets op je tv. Toch het overzicht tonen?')) return;
   const b = ui.tvb = { stap: 'maken', p: 0, id: m.id }, zet = (o) => { if (ui.tvb === b) { Object.assign(b, o); soon(); } }; render(); let wek = null;
   try {
-    if (t && !was) wek = Promise.resolve(wakeTv(t)).catch(() => 0); await verser(); const o = tvOpt(), l = verhaal(m), g = o.stem ? await spreek(l.map((x) => x.zeg)) : null; zet({ stil: o.stem && !g }); const tl = tijdlijn(l, g), mk = await maker(tl, m, new Date()); let data, soort = 'video/mp4', duur;
+    if (t && !was) wek = Promise.resolve(wakeTv(t)).catch(() => 0); await verser(); const o = tvOpt(), l = stijl(verhaal(m)), g = o.stem ? await spreek(l.map((x) => x.zeg)) : null; zet({ stil: o.stem && !g }); const tl = tijdlijn(l, g), mk = await maker(tl, m, new Date()); let data, soort = 'video/mp4', duur;
     try { const f = await filmMaken(mk, tl, g, +o.blijf, (p) => zet({ p })); data = f.data; duur = f.totaal; }
     catch (e) { if (e.message !== 'geen-video') throw e; /* oude tablet: dan het slotbeeld als afbeelding */ const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1080; mk.teken(cv.getContext('2d'), mk.stil); data = new Uint8Array(await (await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92))).arrayBuffer()); soort = 'image/jpeg'; duur = 20 + o.blijf * 60; zet({ plaat: true }); }
     const u = filmAdres(data, soort); zet({ stap: 'sturen' }); if (wek) await wek; for (let i = 0; i < 45 && !live(d); i++) await nap(1000); if (!live(d)) throw new Error(name(d) + ' is niet bereikbaar. Staat de tv aan?');
@@ -287,7 +331,7 @@ ACT.tvtoon = (id) => toonTv(id); ACT.tvstop = () => { filmRun++; };
 /* ---------- voorbeeld op dit scherm ---------- */
 let kijkR = null;
 async function kijkDag(id) {
-  const m = tvMom().find((x) => x.id === id) || momNu(); ui.sheet = 'dagfilm'; ui.dagid = m.id; ui.dagklaar = false; render(); const r = (kijkR = { ac: null }); await verser(); const o = tvOpt(), l = verhaal(m), g = o.stem ? await spreek(l.map((x) => x.zeg)) : null; if (kijkR !== r) return;
+  const m = tvMom().find((x) => x.id === id) || momNu(); ui.sheet = 'dagfilm'; ui.dagid = m.id; ui.dagklaar = false; render(); const r = (kijkR = { ac: null }); await verser(); const o = tvOpt(), l = stijl(verhaal(m)), g = o.stem ? await spreek(l.map((x) => x.zeg)) : null; if (kijkR !== r) return;
   const tl = tijdlijn(l, g), mk = await maker(tl, m, new Date()), cv = $('#dagcv'); if (kijkR !== r || !cv) return; const cx = cv.getContext('2d'), t0 = performance.now(); ui.dagklaar = true; render();
   if (g) { r.ac = new AudioContext(); const p = spoor(tl, g, mk.eind), b = r.ac.createBuffer(1, p.length, 48000), s = r.ac.createBufferSource(); b.copyToChannel(p, 0); s.buffer = b; s.connect(r.ac.destination); s.start(); }
   const stap = () => { if (kijkR !== r) return; if (ui.sheet !== 'dagfilm') return kijkUit(); const t = (performance.now() - t0) / 1000; mk.teken(cx, Math.min(t, mk.eind + 60)); touched = Date.now(); if (t < mk.eind + 20) requestAnimationFrame(stap); else closeSheet(); }; stap();
@@ -298,17 +342,18 @@ SHEETS.dagfilm = () => `<canvas id="dagcv" width="1280" height="720"></canvas>${
 ACT.tvkijk = (id) => { kijkDag(id).catch((e) => { closeSheet(); toast(e.message); }); };
 
 /* ---------- instellingen ---------- */
-const tvStand = () => { const b = ui.tvb; if (!b) return ''; if (b.stap === 'maken') return `<div class="banner soft"><span>Filmpje maken, ${Math.round(b.p * 100)}%</span><button class="pill" ${act('tvstop')}>Stop</button></div>`; if (b.stap === 'sturen') return '<div class="banner soft"><span>Naar de tv sturen</span></div>'; return b.fout && b.fout !== 'Gestopt' ? `<div class="banner"><span><b>Het lukte niet</b><br>${esc(b.fout)}</span></div>` : b.stil ? '<div class="banner soft"><span>Dit toestel heeft geen Nederlandse stem. Zet die aan bij de instellingen van Android, onder Tekst-naar-spraak.</span></div>' : ''; };
+const tvStand = () => { const b = ui.tvb; if (!b) return ''; if (b.stap === 'maken') return `<div class="banner soft"><span>Filmpje maken, ${Math.round(b.p * 100)}%</span><button class="pill" ${act('tvstop')}>Stop</button></div>`; if (b.stap === 'sturen') return '<div class="banner soft"><span>Naar de tv sturen</span></div>'; return b.fout && b.fout !== 'Gestopt' ? `<div class="banner"><span><b>Het lukte niet</b><br>${esc(b.fout)}</span></div>` : ui.stemfout ? `<div class="banner soft"><span>${esc(ui.stemfout)}. De stem van dit toestel is gebruikt.</span></div>` : b.stil ? '<div class="banner soft"><span>Dit toestel heeft geen Nederlandse stem. Zet die aan bij de instellingen van Android, onder Tekst-naar-spraak.</span></div>' : ''; };
 PAGES.tvdag = () => {
+  if (online) loadStem();
   const l = tvDoelen(), d = tvDoel(), o = tvOpt(), nu = momNu(), fld = (t, h) => `<label class="field">${t}${h}</label>`, op = (v, n, c) => `<option value="${esc(v)}" ${String(v) === String(c) ? 'selected' : ''}>${esc(n)}</option>`, cur = tvMom().find((x) => x.id === ui.momid) || nu, vrij = Object.keys(TVBLK).filter((k) => !cur.blk.includes(k));
   return back('meer', 'Instellingen') + head('Overzicht op tv') + tvStand() + `<div class="grid g2 top"><div class="col"><section class="card"><h2>Momenten</h2><div class="fill">${tvMom().map((m) => pill(m.n, m.id === cur.id, 'momkies', m.id)).join('')}<button class="pill ghost" ${act('momnieuw')}>+ Moment</button></div>
 ${fld('Naam', `<input id="mo-n" data-mo="n" maxlength="24" value="${esc(cur.n)}" autocomplete="off">`)}<div class="prset" style="grid-template-columns:repeat(2,minmax(0,1fr))">${fld('Vanaf', `<input type="time" id="mo-v" data-mo="van" value="${esc(cur.van)}">`)}${fld('Kleur', `<select id="mo-k" data-mo="kl">${Object.entries(TVKL).map(([k, x]) => op(k, x.n, cur.kl)).join('')}</select>`)}</div>
 <div class="field">Wat je ziet, in deze volgorde</div><div>${cur.blk.map((k, i) => `<div class="lamp"><b style="font-weight:500">${TVBLK[k] || k}</b><span style="display:flex;gap:8px"><button class="rnd" aria-label="${TVBLK[k]} omhoog" ${act('momop', i)} ${i ? '' : 'disabled'}>${svg(XI.up, 20)}</button><button class="rnd" aria-label="${TVBLK[k]} weghalen" ${act('momuit', k)}>${svg(XI.close, 18)}</button></span></div>`).join('')}</div>${vrij.length ? `<div class="fill">${vrij.map((k) => `<button class="pill ghost" ${act('momin', k)}>+ ${TVBLK[k]}</button>`).join('')}</div>` : ''}
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pill main" ${act('tvtoon', cur.id)} ${ui.tvb && ui.tvb.stap !== 'klaar' ? 'disabled' : ''}>Toon op tv</button><button class="pill" ${act('tvkijk', cur.id)}>Bekijk hier</button>${MOM0.some((x) => x.id === cur.id) ? '' : `<button class="pill ghost" ${act('momweg', cur.id)}>Verwijder</button>`}</div><p class="mu">Onderdelen zonder gegevens slaat het filmpje over.</p></section></div>
 <div class="col"><section class="card"><h2>Tv</h2>${l.length ? fld('Scherm', `<select id="mo-d" data-c="cfg" data-v="tvdoel">${op('', 'Automatisch' + (d ? ': ' + name(d) : ''), cfg.tvdoel || '')}${l.map((i) => op(i, name(i) + (plat(i) === 'cast' ? ' (Google Cast)' : ' (DLNA)'), cfg.tvdoel)).join('')}</select>`) : '<p class="mu">Home Assistant kent nog geen scherm waar dit naartoe kan. Zet je tv aan en voeg in Home Assistant bij Instellingen, Apparaten en diensten Google Cast toe. Staat je tv daar niet bij, voeg dan DLNA Digital Media Renderer toe.</p>'}
-<div class="sb"><b style="font-weight:500">Voorlezen</b>${sw(o.stem, 'tvo', 'stem', 'Voorlezen')}</div>${fld('Overzicht blijft daarna staan', `<select id="mo-b" data-mo="blijf">${[[0, 'Niet'], [1, '1 minuut'], [3, '3 minuten'], [5, '5 minuten'], [10, '10 minuten']].map(([v, n]) => op(v, n, o.blijf)).join('')}</select>`)}
+${fld('Overzicht blijft daarna staan', `<select id="mo-b" data-mo="blijf">${[[0, 'Niet'], [1, '1 minuut'], [3, '3 minuten'], [5, '5 minuten'], [10, '10 minuten']].map(([v, n]) => op(v, n, o.blijf)).join('')}</select>`)}
 <div class="sb"><div><b style="font-weight:500">Tv daarna uit</b><p class="mu">Alleen als de app hem zelf aanzette</p></div>${sw(o.uit, 'tvo', 'uit', 'Tv daarna uit')}</div><div class="sb"><div><b style="font-weight:500">Tonen bij Goedemorgen</b><p class="mu">Als je in de app op Goedemorgen tikt en de tv uit staat</p></div>${sw(o.ochtend, 'tvo', 'ochtend', 'Tonen bij Goedemorgen')}</div></section>
-<section class="card"><h2>Goed om te weten</h2><p class="mu">Dit toestel maakt het filmpje en geeft het zelf aan de tv. Laat de app open tot het klaar is en gebruik dezelfde wifi als je tv. Je afspraken staan leesbaar in beeld voor iedereen in de kamer.</p></section></div></div>`;
+${stemKaart()}<section class="card"><h2>Goed om te weten</h2><p class="mu">Dit toestel maakt het filmpje en geeft het zelf aan de tv. Laat de app open tot het klaar is en gebruik dezelfde wifi als je tv. Je afspraken staan leesbaar in beeld voor iedereen in de kamer.</p></section></div></div>`;
 };
 UP.tvdag = 'meer';
 const momCur = () => tvMom().find((x) => x.id === ui.momid) || momNu();
@@ -317,7 +362,7 @@ ACT.momuit = (k) => { const m = momCur(); ui.momid = m.id; putMom(m.id, { blk: m
 ACT.momnieuw = () => { const n = (prompt('Hoe heet je moment?', 'Weekend') || '').trim().slice(0, 24); if (!n) return; const id = 'm' + Date.now().toString(36); setCfg('mom', [...tvMom(), { id, n, van: clock(new Date()), kl: 'blauw', blk: ['weer', 'agenda'] }]); ui.momid = id; render(); };
 ACT.momweg = (id) => { if (confirm('Dit moment verwijderen?')) { setCfg('mom', tvMom().filter((x) => x.id !== id)); ui.momid = ''; render(); } };
 ACT.tvo = (k) => { setCfg('tvo', { ...tvOpt(), [k]: !tvOpt()[k] }); render(); };
-document.addEventListener('change', (e) => { const k = e.target.dataset && e.target.dataset.mo; if (!k) return; const v = e.target.value.trim(); e.target.blur(); if (k === 'blijf') { setCfg('tvo', { ...tvOpt(), blijf: +v }); return render(); } if (!v) return render(); const m = momCur(); ui.momid = m.id; putMom(m.id, { [k]: v }); });
+document.addEventListener('change', (e) => { const k = e.target.dataset && e.target.dataset.mo; if (!k) return; const v = e.target.value.trim(); e.target.blur(); if (k.startsWith('o:')) { const q = k.slice(2); setCfg('tvo', { ...tvOpt(), [q]: ['tempo', 'hoogte'].includes(q) ? +v : v, ...(q === 'bron' ? { stemh: '' } : {}) }); return render(); } if (k === 'blijf') { setCfg('tvo', { ...tvOpt(), blijf: +v }); return render(); } if (!v) return render(); const m = momCur(); ui.momid = m.id; putMom(m.id, { [k]: v }); });
 /* Goedemorgen kan het overzicht meenemen als de tv uit staat. */
 const morgenBase = RUN.Goedemorgen;
 RUN.Goedemorgen = async () => { if (tvOpt().ochtend && tvDoel()) toonTv('ochtend', true); return morgenBase(); };

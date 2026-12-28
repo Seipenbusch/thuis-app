@@ -1,3 +1,3 @@
-Overzicht op tv: je dag in een kort filmpje, met stem
-Momenten voor ochtend, middag, na het werk en nacht, en je eigen momenten
-Bekijk het filmpje eerst op je tablet of telefoon
+Kies zelf een stem voor je overzicht op tv, van je toestel of van Home Assistant
+Nieuwe butlerstijl, met een eigen aanspreekvorm
+Luister meteen hoe een stem klinkt
