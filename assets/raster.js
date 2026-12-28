@@ -68,10 +68,11 @@ function oneTile(k, w, h) {
   if (s === 'scene') return cfg.scenes.some((q) => q.n === v) ? small('scene', act('saved', v), v, '', null, h) : '';
   if (s === 'doe') return v === 'weg' ? small('scene', act('sheet', 'weg'), 'Ik ga weg', '', null, h) : RUN[v] ? small('scene', act('run', v), v, '', null, h) : '';
   if (s === 'app') return getTv() ? small('app', `style="background:${tint(v)};color:#fff" ` + act('app', v), v, ui.tvapp === v ? 'Staat open' : '', null, h) : '';
+  if (s === 'cam') return S[v] ? camTile(v) : '';
   if (s === 'meet') return S[v] ? `<section class="card tegel"><span class="mu cut2">${esc(name(v))}</span><b class="meet" style="font-size:${h < 100 ? 20 : Math.round(Math.min(34, w / 5))}px">${esc(measure(v))}</b></section>` : '';
   return '';
 }
-const spec = (k) => { const t = TILES[k]; if (t) return { n: t[0], w: wide() ? t[1] : 4, h: wide() ? t[2] : t[3], mw: Math.min(t[4], COLS()), mh: t[5] }; const s = k.split(':')[0]; return { n: tileName(k), w: 2, h: 2, mw: wide() ? 2 : 1, mh: s === 'meet' ? 2 : 1 }; };
+const spec = (k) => { const t = TILES[k]; if (t) return { n: t[0], w: wide() ? t[1] : 4, h: wide() ? t[2] : t[3], mw: Math.min(t[4], COLS()), mh: t[5] }; const s = k.split(':')[0]; if (s === 'cam') return { n: tileName(k), w: 4, h: wide() ? 4 : 3, mw: 2, mh: 2 }; return { n: tileName(k), w: 2, h: 2, mw: wide() ? 2 : 1, mh: s === 'meet' ? 2 : 1 }; };
 const tileName = (k) => { if (TILES[k]) return TILES[k][0]; const [s, v] = parts(k); return s === 'kamer' ? (rooms().find((r) => r.id === v) || { name: 'Kamer' }).name : s === 'doe' ? (v === 'weg' ? 'Ik ga weg' : v) : s === 'scene' || s === 'app' ? v : S[v] ? name(v) : 'Tegel'; };
 const inside = (q) => { const pw = boxW(q.w), ph = boxH(q.h); try { return TILES[q.k] ? TILES[q.k][6](pw, ph) : oneTile(q.k, pw, ph); } catch (e) { console.error(e); return ''; } };
 
@@ -130,7 +131,7 @@ function gridBlock(k, want) {
 SHEETS.tegel = () => {
   const have = new Set(gridNow().map((q) => q.k)), b = (k, t) => `<button class="pill" ${act('tegelbij', k)}>${esc(t || tileName(k))}</button>`, group = (t, l) => { const m = l.filter(([k]) => !have.has(k)); return m.length ? `<div class="field">${t}<div class="wrap">${m.map(([k, n]) => b(k, n)).join('')}</div></div>` : ''; };
   const meet = [...ids('sensor').filter((i) => live(i) && ['temperature', 'humidity', 'power', 'energy', 'battery', 'carbon_dioxide', 'pm25', 'illuminance', 'monetary', 'gas', 'water'].includes(at(i).device_class)), ...ids('binary_sensor').filter((i) => ['door', 'window', 'opening', 'garage_door', 'motion', 'occupancy', 'moisture', 'smoke'].includes(at(i).device_class))].slice(0, 80);
-  return top2('Tegel toevoegen') + (group('Blokken', Object.keys(TILES).filter((k) => TILES[k][6](300, 300)).map((k) => [k])) + group('Kamers', rooms().filter((r) => r.lights.length).map((r) => ['kamer:' + r.id])) + group('Scènes en opdrachten', [...cfg.scenes.map((q) => ['scene:' + q.n]), ...Object.keys(RUN).filter((n) => (n !== 'Gamen' || getXbox()) && (n !== 'Film' || getTv())).map((n) => ['doe:' + n]), ['doe:weg']]) + group('Apps op de tv', tvApps().map((n) => ['app:' + n])) + group('Lampen', lights().map((i) => ['lamp:' + i])) + group('Stekkers en schakelaars', ids('switch').filter((i) => plat(i) !== 'home_connect' && !(E[i] && E[i].entity_category)).map((i) => ['lamp:' + i])) + group('Metingen', meet.map((i) => ['meet:' + i])) || '<p class="mu">Alles staat al op je thuisscherm.</p>');
+  return top2('Tegel toevoegen') + (group('Blokken', Object.keys(TILES).filter((k) => TILES[k][6](300, 300)).map((k) => [k])) + group('Camera’s', cams().map((i) => ['cam:' + i])) + group('Kamers', rooms().filter((r) => r.lights.length).map((r) => ['kamer:' + r.id])) + group('Scènes en opdrachten', [...cfg.scenes.map((q) => ['scene:' + q.n]), ...Object.keys(RUN).filter((n) => (n !== 'Gamen' || getXbox()) && (n !== 'Film' || getTv())).map((n) => ['doe:' + n]), ['doe:weg']]) + group('Apps op de tv', tvApps().map((n) => ['app:' + n])) + group('Lampen', lights().map((i) => ['lamp:' + i])) + group('Stekkers en schakelaars', ids('switch').filter((i) => plat(i) !== 'home_connect' && !(E[i] && E[i].entity_category)).map((i) => ['lamp:' + i])) + group('Metingen', meet.map((i) => ['meet:' + i])) || '<p class="mu">Alles staat al op je thuisscherm.</p>');
 };
 
 /* ---------- slepen en schalen ---------- */
