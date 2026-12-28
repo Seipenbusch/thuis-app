@@ -5,33 +5,68 @@ function tvMacs() {
   const e = E[getTv()], c = e && D[e.device_id] ? (D[e.device_id].connections || []).filter((q) => q[0] === 'mac').map((q) => q[1]) : [];
   return [...new Set([cfg.tvmac, ...c].map(cleanMac))].filter((m) => /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(m) && !/^(02:42|00:00:00|ff:ff:ff)/.test(m));
 }
-async function wakeTv(t) {
-  if (playerOn(t) || ui.waking) return; const l = N && N.tv ? tvMacs() : [], ha = live(t) && can(t, 128); ui.wakefail = '';
-  if (!l.length && !ha) { ui.wakefail = 'mac'; toast('De app weet nog niet hoe hij je tv wakker maakt. Kijk bij Media, Film.'); return render(); }
-  ui.waking = true; toast('Tv wordt aangezet'); render(); let err = ''; if (ha) call('call_service', { domain: 'media_player', service: 'turn_on', service_data: {}, target: { entity_id: t } }).catch(() => {});
-  for (let k = 0; k < 30 && !playerOn(t); k++) { if (l.length && k % 4 === 0 && k < 21) askTv('wek', box().ip || '', l).catch((e) => { err = e.message; }); await nap(1000); if (k % 6 === 5 && box().ip && N && N.tv) nudge(t); }
-  ui.waking = false; if (!playerOn(t)) { ui.wakefail = err || 'stil'; toast('De tv reageert niet. Kijk bij Media, Film.'); } render();
+/* Dezelfde tv in SmartThings, als die in Home Assistant gekoppeld is. Die kan hem via internet aanzetten. */
+function stTv() {
+  const l = Object.keys(S).filter((i) => plat(i) === 'smartthings'), m = l.filter((i) => dom(i) === 'media_player' && can(i, 128)), sws = l.filter((i) => dom(i) === 'switch'), tvish = (i) => /\b(tv|televisie|qled|oled|frame|samsung)\b/i.test(name(i) + ' ' + i.replace(/[._]/g, ' '));
+  return (l.includes(cfg.tvst) && cfg.tvst) || m.find((i) => at(i).device_class === 'tv') || m.find(tvish) || sws.find(tvish) || '';
 }
-/* Sommige tv's worden wel wakker maar houden het beeld uit. Alleen als de tv zelf zegt dat hij in stand-by staat, volgt de aan-toets. */
-async function nudge(t) { try { const r = await askTv('mac', box().ip), m = remoteOf(t); if (r.stand === 'standby' && m && ui.waking && !playerOn(t)) await call('call_service', { domain: 'remote', service: 'send_command', service_data: { command: 'KEY_POWER' }, target: { entity_id: m } }); } catch { /* nog niet wakker */ } }
+const stOn = () => { const i = stTv(); if (i && live(i)) call('call_service', { domain: dom(i), service: 'turn_on', service_data: {}, target: { entity_id: i } }).catch((e) => { ui.sterr = e.message; }); };
+/* Drie wegen: SmartThings als dat gekoppeld is, een wekbericht, en de aan-toets als de tv zegt dat hij in stand-by staat. */
+const tvIp = () => box().ip || cfg.tvip || '';
+const tvKey = () => load('tvsleutel', '');
+async function wakeTv(t) {
+  if (playerOn(t) || ui.waking) return; const l = N && N.tv ? tvMacs() : [], ha = live(t) && can(t, 128), st = stTv(), near = N && N.tv; ui.wakefail = ''; ui.sterr = '';
+  if (!l.length && !ha && !(st && live(st)) && !(near && tvIp())) { ui.wakefail = 'mac'; toast('De app weet nog niet hoe hij je tv wakker maakt. Kijk bij Media, Film.'); return render(); }
+  const log = ui.wakelog = { wek: 0, stand: '', toets: 0, fout: '' }; let done = false, busy = false, pressed = 0; ui.waking = true; toast('Tv wordt aangezet'); render();
+  if (ha) call('call_service', { domain: 'media_player', service: 'turn_on', service_data: {}, target: { entity_id: t } }).catch(() => {});
+  const look = async () => {
+    if (busy || !near || !tvIp()) return; busy = true;
+    try {
+      const r = await askTv('mac', tvIp()); log.stand = r.stand || 'onbekend'; if (r.stand === 'on') { done = true; return; }
+      if (r.stand === 'standby' && log.toets < 2 && Date.now() - pressed > 9000) {
+        pressed = Date.now(); const m = remoteOf(t);
+        if (tvKey()) { const q = await askTv('aan', tvIp(), [tvKey()]); if (q.sleutel) save('tvsleutel', q.sleutel); log.toets++; }
+        else if (m && live(m)) { await call('call_service', { domain: 'remote', service: 'send_command', service_data: { command: 'KEY_POWER' }, target: { entity_id: m } }); log.toets++; }
+      }
+    } catch (e) { log.fout = e.message; } finally { busy = false; }
+  };
+  for (let k = 0; k < 36 && !playerOn(t) && !done; k++) { if (k === 0 || k === 12) stOn(); if (l.length && k % 4 === 0 && k < 25) askTv('wek', tvIp(), l).then(() => { log.wek++; }, (e) => { log.fout = e.message; }); if (k % 3 === 1) look(); await nap(1000); }
+  ui.waking = false; if (!playerOn(t) && !done) { ui.wakefail = ui.sterr || 'stil'; toast('De tv reageert niet. Kijk bij Media, Film.'); } else toast('Je tv staat aan'); render();
+}
+ACT.tvkoppel = async () => {
+  if (ui.pairing) return; if (!N || !N.tv) return toast('Dit kan alleen in de Android-app'); ui.pairing = true; render();
+  try {
+    if (!tvIp()) { const q = (await askTv('zoek')).tvs || []; if (!q.length) throw new Error('Geen Samsung-tv gevonden. Zet de tv aan en gebruik dezelfde wifi.'); if (q.length > 1) throw new Error('Er zijn meer tv\u2019s gevonden. Kies de juiste hierboven bij Haal mijn apps op.'); setCfg('tvip', q[0].ip); if (cleanMac(q[0].mac)) setCfg('tvmac', cleanMac(q[0].mac)); }
+    const r = await askTv('koppel', tvIp(), [tvKey()]); save('tvsleutel', r.sleutel || ''); if (!r.sleutel) throw new Error('De tv gaf geen sleutel terug'); ui.wakefail = ''; toast('Gekoppeld met je tv');
+  } catch (e) { toast(e.message); }
+  ui.pairing = false; render();
+};
+const pairCard = () => `<div><b style="font-weight:500">${tvKey() ? 'Gekoppeld met je tv' : 'Koppel de app met je tv'}</b><p class="mu">${ui.pairing ? 'Kijk op je tv en kies Toestaan.' : tvKey() ? 'De app kan je tv zelf de aan-toets sturen. Doe dit op elk toestel een keer.' : 'Zet de tv aan en tik op Koppel. Kies daarna op de tv voor Toestaan. Dit doe je op elk toestel één keer.'}</p></div><button class="pill ${tvKey() ? '' : 'main'}" ${act('tvkoppel')} ${ui.pairing ? 'disabled' : ''}>${ui.pairing ? 'Wacht op de tv' : tvKey() ? 'Koppel opnieuw' : 'Koppel'}</button>`;
+/* Wat er bij de laatste poging gebeurde, zodat duidelijk is waar het vastloopt. */
+function wakeLog() {
+  const g = ui.wakelog; if (!g) return ''; const s = stTv();
+  return `<div class="kwarn"><p>Laatste poging</p><p style="font-weight:400">${[g.wek ? 'Wekbericht verstuurd.' : tvMacs().length ? 'Wekbericht niet verstuurd.' : 'Geen mac-adres bekend.', !tvIp() ? 'Adres van de tv onbekend.' : !g.stand ? 'De tv antwoordt niet als hij uit staat.' : g.stand === 'standby' ? 'De tv antwoordt en staat in stand-by.' : 'De tv antwoordt, maar zegt niet of hij aan staat.', g.toets ? 'Aan-toets gestuurd.' : g.stand === 'standby' ? 'Aan-toets niet gestuurd: koppel de app eerst.' : '', s ? 'SmartThings: ' + esc(ui.sterr || 'opdracht gegeven') + '.' : ''].filter(Boolean).join(' ')}</p></div>`;
+}
 /* Staat de tv aan, dan onthoudt de app zijn mac-adres voor de volgende keer. */
 let macT = 0;
 async function learnMac() {
-  const t = getTv(); if (!t || !playerOn(t) || !N || !N.tv || cleanMac(cfg.tvmac) || document.hidden || Date.now() - macT < 9e5 || ui.tvscan) return; macT = Date.now();
+  const t = getTv(); if (!t || !playerOn(t) || !N || !N.tv || (cleanMac(cfg.tvmac) && tvIp()) || document.hidden || Date.now() - macT < 9e5 || ui.tvscan) return; macT = Date.now();
   try {
-    let r = null; if (box().ip) r = await askTv('mac', box().ip); else { const l = (await askTv('zoek')).tvs || []; if (l.length === 1) r = l[0]; }
+    let r = null; if (tvIp()) r = await askTv('mac', tvIp()); else { const l = (await askTv('zoek')).tvs || []; if (l.length === 1) { r = l[0]; setCfg('tvip', r.ip); } }
     if (r && r.kabel) { ui.kabel = true; } else if (r && cleanMac(r.mac)) { setCfg('tvmac', cleanMac(r.mac)); ui.wakefail = ''; render(); }
   } catch { /* buitenshuis of tv net uit */ }
 }
 setInterval(learnMac, 30000); setTimeout(learnMac, 9000);
 const macField = () => `<label class="field">Mac-adres van de tv<input id="c-tvmac" data-c="cfg" data-v="tvmac" value="${esc(cfg.tvmac || tvMacs()[0] || '')}" maxlength="17" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="a1:b2:c3:d4:e5:f6"></label>`;
 const WAKETIPS = '<li>Zet de tv aan met de afstandsbediening. Open op de tv <b>Instellingen, Alle instellingen, Verbinding</b> (of Algemeen)<b>, Netwerk, Expertinstellingen</b> en zet <b>Inschakelen met mobiel</b> (Power On with Mobile) aan.</li><li>Laat de tv een minuut aan staan met deze app open. De app onthoudt dan het mac-adres.</li>';
+const ST_HELP = '<div><b style="font-weight:500">Met SmartThings</b><p class="mu">Dit kan ook, maar Samsung vraagt sinds november 2026 een betaald abonnement om SmartThings aan Home Assistant te koppelen. Heb je dat, voeg SmartThings dan toe in Home Assistant. Deze app gebruikt het vanzelf.</p></div>';
 function wakeHelp() {
   const e = ui.wakefail; if (!e || playerOn(getTv())) return '';
-  return `<section class="card"><div class="sb"><h2>De tv gaat niet aan</h2><button class="pill" ${act('wakeok')}>Sluiten</button></div>${e !== 'mac' && e !== 'stil' ? `<p>${esc(e)}</p>` : ''}<ol class="steps">${WAKETIPS}<li>Staat je tv met een kabel aangesloten? Vul dan zelf het mac-adres in. Je vindt het op de tv bij <b>Netwerkstatus</b> of in je router.</li></ol>${macField()}</section>`;
+  return `<section class="card"><div class="sb"><h2>De tv gaat niet aan</h2><button class="pill" ${act('wakeok')}>Sluiten</button></div>${e === 'mac' ? '' : wakeLog()}${pairCard()}<ol class="steps">${WAKETIPS}<li>Staat je tv met een kabel aangesloten? Vul dan zelf het mac-adres in. Je vindt het op de tv bij <b>Netwerkstatus</b> of in je router.</li></ol>${macField()}${stTv() ? '' : ST_HELP}</section>`;
 }
 ACT.wakeok = () => { ui.wakefail = ''; render(); };
-const wakeCard = () => `<section class="card"><div><h2>Tv aanzetten</h2><p class="mu">${tvMacs().length ? 'De app weet hoe hij je tv wakker maakt.' : 'Hiervoor heeft de app het mac-adres van je tv nodig.'}${ui.kabel ? ' Je tv zit met een kabel in het netwerk, dus vul het adres hieronder zelf in.' : ''}</p></div><ol class="steps">${WAKETIPS}</ol>${macField()}</section>`;
+const stPick = () => { const l = Object.keys(S).filter((i) => plat(i) === 'smartthings' && ['media_player', 'switch'].includes(dom(i))); return l.length ? `<label class="field">Je tv in SmartThings<select id="c-tvst" data-c="cfg" data-v="tvst"><option value="">Automatisch${stTv() ? ': ' + esc(name(stTv())) : ''}</option>${l.map((i) => `<option value="${esc(i)}" ${cfg.tvst === i ? 'selected' : ''}>${esc(name(i))}</option>`).join('')}</select></label>` : ''; };
+const wakeCard = () => `<section class="card"><div><h2>Tv aanzetten</h2><p class="mu">${stTv() ? 'De app zet je tv aan via SmartThings (' + esc(name(stTv())) + ').' : tvMacs().length ? 'De app weet hoe hij je tv wakker maakt.' : 'Hiervoor heeft de app het mac-adres van je tv nodig.'}${ui.kabel ? ' Je tv zit met een kabel in het netwerk, dus vul het adres hieronder zelf in.' : ''}</p></div>${pairCard()}${stPick()}<ol class="steps">${WAKETIPS}</ol>${macField()}${stTv() ? '' : ST_HELP}</section>`;
 
 /* ---------- speakers via Music Assistant ---------- */
 const isMa = (i) => plat(i) === 'music_assistant';

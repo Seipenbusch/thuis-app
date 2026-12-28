@@ -139,6 +139,8 @@ final class Tele {
             if (wat.equals("zoek")) return new JSONObject().put("tvs", zoek()).toString();
             if (wat.equals("wek")) return new JSONObject().put("ok", wek(ip, ids.split(","))).toString();
             if (!thuisnet(ip)) throw new IOException("Dit is geen adres in je eigen netwerk");
+            if (wat.equals("koppel")) return new JSONObject().put("sleutel", Toets.druk(ip, ids, "", 35000)).toString();
+            if (wat.equals("aan")) return new JSONObject().put("sleutel", Toets.druk(ip, ids, "KEY_POWER", 6000)).toString();
             if (wat.equals("mac")) {
                 JSONObject d = new JSONObject(vraag("http://" + ip + POORT, "GET", 2500)[1]).optJSONObject("device");
                 return new JSONObject().put("mac", d == null ? "" : mac(d)).put("kabel", d != null && d.optString("networkType").equals("wired")).put("stand", d == null ? "" : d.optString("PowerState")).toString();

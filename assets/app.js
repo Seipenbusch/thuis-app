@@ -133,7 +133,7 @@ async function svc(domain, service, ids, data) {
 }
 
 /* ---------- instellingen delen tussen tablet en telefoon ---------- */
-const SHARED = ['tv', 'xbox', 'spotify', 'climate', 'coffee', 'weather', 'power', 'imp', 'exp', 'gas', 'scenes', 'repo', 'act', 'cal', 'bell', 'cam', 'tflash', 'list', 'looks', 'vacuum', 'tvbox', 'tvhide', 'spotid', 'brews', 'kfav', 'tvmac'];
+const SHARED = ['tv', 'xbox', 'spotify', 'climate', 'coffee', 'weather', 'power', 'imp', 'exp', 'gas', 'scenes', 'repo', 'act', 'cal', 'bell', 'cam', 'tflash', 'list', 'looks', 'vacuum', 'tvbox', 'tvhide', 'spotid', 'brews', 'kfav', 'tvmac', 'tvst', 'tvip'];
 async function syncCfg() {
   try {
     const r = await call('frontend/get_user_data', { key: 'thuis_app' }); const v = r && r.value;
@@ -199,7 +199,7 @@ function rooms() {
   const put = (i, k) => { const a = area(i) || '-'; (m[a] = m[a] || { id: a, name: a === '-' ? 'Overig' : (A[a] && A[a].name) || a, lights: [], climate: [], media: [], sw: [], scenes: [] })[k].push(i); };
   lights().forEach((i) => put(i, 'lights')); ids('climate').forEach((i) => put(i, 'climate'));
   const tv = getTv();
-  players().filter((i) => i !== getSpot() && (i === tv || plat(i) !== 'dlna_dmr')).forEach((i) => put(i, 'media'));
+  players().filter((i) => i !== getSpot() && (i === tv || (plat(i) !== 'dlna_dmr' && i !== stTv()))).forEach((i) => put(i, 'media'));
   ids('switch').filter((i) => plat(i) !== 'home_connect' && !(E[i] && E[i].entity_category) && !['hue', 'homewizard'].includes(plat(i))).forEach((i) => put(i, 'sw'));
   ids('scene').filter(area).forEach((i) => put(i, 'scenes'));
   const c = coffee(), ca = c && area(c.any); if (ca) { if (!m[ca]) { put(c.any, 'sw'); m[ca].sw = []; } m[ca].coffee = true; }
