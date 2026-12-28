@@ -195,6 +195,7 @@ function understand(text) {
   const buy = String(text).match(/^\s*(?:zet|voeg|schrijf)\s+(.+?)\s+(?:toe\s+)?(?:op|aan|bij)\s+(?:de\s+|het\s+|mijn\s+)?(?:boodschappen(?:lijst(?:je)?)?|lijst(?:je)?)(?:\s+toe)?[.!]?\s*$/i); if (buy) { if (!getList()) return 'Er is nog geen boodschappenlijst. Maak hem aan bij Lijst op je thuisscherm.'; const l = buy[1].split(/\s*,\s*|\s+en\s+/i).filter(Boolean); addItems(l); return l.join(', ') + (l.length > 1 ? ' staan' : ' staat') + ' op de lijst'; }
   const vac = vacSay(t); if (vac) return vac;
   const cam = sayCam(t); if (cam) return cam;
+  const dag = sayDag(t); if (dag) return dag;
   if (getSpot() && has(/\b(slaaptimer|muziek|spotify)\b/) && (n > 0 || has(/half uur|halfuur|kwartier/)) && has(/\b(slaaptimer|over|na)\b/)) { const m = has(/anderhalf uur|anderhalfuur/) ? 90 : has(/half uur|halfuur/) ? 30 : has(/kwartier/) ? 15 : has(/\b(uur|uren)\b/) ? n * 60 : n; if (m > 240) return 'Kies hoogstens vier uur'; sleepMusic(Math.round(m)); return 'Muziek stopt over ' + mins(Math.round(m)); }
   if (has(/^(ik ga weg|we gaan weg|ik ben weg|tot straks|doei)\b/)) { setTimeout(() => ACT.sheet('weg'), 600); return 'Ik laat zien wat er nog aanstaat'; }
   if (has(/^goedemorgen|goede morgen/)) { RUN.Goedemorgen(); return 'Goedemorgen!'; }

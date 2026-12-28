@@ -294,6 +294,31 @@ public final class Scherm extends Activity {
             }.start();
         }
 
+        /** Het dagfilmpje: begin, deel (base64), klaar (soort|adres van Home Assistant) of stop. Geeft bij klaar het adres voor de tv. */
+        @JavascriptInterface public String film(String wat, String inhoud) {
+            if (!eigen) return "";
+            try {
+                if ("begin".equals(wat)) Film.begin();
+                else if ("deel".equals(wat)) Film.deel(Base64.decode(inhoud, Base64.DEFAULT));
+                else if ("klaar".equals(wat)) { String[] d = inhoud.split("\\|", 2); return Film.klaar(d[0], d[1]); }
+                else if ("stop".equals(wat)) Film.sluit();
+                return "ok";
+            } catch (Exception e) { return "FOUT " + e.getMessage(); }
+            catch (OutOfMemoryError e) { Film.sluit(); return "FOUT Te weinig geheugen"; }
+        }
+
+        /** Spreekt een rij zinnen in met de Nederlandse stem van Android. */
+        @JavascriptInterface public void zeg(final String id, final String zinnen) {
+            if (!eigen) return;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try {
+                    new Stem(Scherm.this, new org.json.JSONArray(zinnen), new Stem.Melder() {
+                        @Override public void stuk(int i, String g) { js("window.onZeg&&onZeg(" + JSONObject.quote(id) + "," + i + ",'" + g + "')"); }
+                    });
+                } catch (Exception e) { js("window.onZeg&&onZeg(" + JSONObject.quote(id) + ",-1,'')"); }
+            } });
+        }
+
         @JavascriptInterface public void cam(final int k) {
             if (!eigen) return;
             runOnUiThread(new Runnable() { @Override public void run() { if (kijk != k) { kijk = k; kijken(); } } });
