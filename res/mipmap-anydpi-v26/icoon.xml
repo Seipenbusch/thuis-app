@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/icoon"/>
+    <background android:drawable="@mipmap/zeegroen"/>
     <foreground android:drawable="@drawable/huis"/>
+    <monochrome android:drawable="@drawable/huis"/>
 </adaptive-icon>

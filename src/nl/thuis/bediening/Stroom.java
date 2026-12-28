@@ -82,7 +82,7 @@ public final class Stroom extends BroadcastReceiver {
             Notification.Builder b = Notification.Builder.class.getConstructor(Context.class, String.class).newInstance(c, KANAAL);
             Intent open = new Intent(c, Scherm.class).putExtra("tab", "energie").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             String t = i.getStringExtra("tekst");
-            b.setSmallIcon(R.drawable.huis).setContentTitle(i.getStringExtra("kop")).setContentText(t).setStyle(new Notification.BigTextStyle().bigText(t)).setAutoCancel(true)
+            b.setSmallIcon(R.drawable.melding).setContentTitle(i.getStringExtra("kop")).setContentText(t).setStyle(new Notification.BigTextStyle().bigText(t)).setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, 9, open, PendingIntent.FLAG_UPDATE_CURRENT | VAST));
             m.notify(40 + i.getIntExtra("nr", 0), b.build());
         } catch (Exception e) { /* zonder melding verder */ }
