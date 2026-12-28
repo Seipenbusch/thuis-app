@@ -18,6 +18,7 @@ final class Stem extends UtteranceProgressListener implements TextToSpeech.OnIni
     interface Melder { void stuk(int nummer, String geluid); void lijst(String stemmen); }
     private final JSONArray zinnen;
     private final String stem;
+    private final Locale taal;
     private final float tempo, hoogte;
     private final Melder melder;
     private final File map;
@@ -29,6 +30,7 @@ final class Stem extends UtteranceProgressListener implements TextToSpeech.OnIni
     Stem(Context c, JSONObject wens, Melder melder) {
         zinnen = wens.optJSONArray("zinnen") == null ? new JSONArray() : wens.optJSONArray("zinnen");
         stem = wens.optString("stem");
+        taal = "en-GB".equals(wens.optString("taal")) ? Locale.UK : new Locale("nl", "NL");
         tempo = grens(wens.optDouble("tempo", 1));
         hoogte = grens(wens.optDouble("hoogte", 1));
         this.melder = melder;
@@ -39,12 +41,12 @@ final class Stem extends UtteranceProgressListener implements TextToSpeech.OnIni
 
     private static float grens(double v) { return (float) Math.max(0.6, Math.min(1.5, v)); }
 
-    /** De Nederlandse stemmen die dit toestel kent. */
+    /** De Nederlandse en Engelse stemmen die dit toestel kent. */
     private String lijst() {
         JSONArray l = new JSONArray();
         try {
-            for (Voice v : tts.getVoices()) if (v.getLocale() != null && v.getLocale().getLanguage().equals("nl"))
-                l.put(new JSONObject().put("n", v.getName()).put("land", v.getLocale().getCountry()).put("q", v.getQuality()).put("net", v.isNetworkConnectionRequired()).put("weg", v.getFeatures() != null && v.getFeatures().contains("notInstalled")));
+            for (Voice v : tts.getVoices()) if (v.getLocale() != null && v.getLocale().getLanguage().matches("nl|en"))
+                l.put(new JSONObject().put("n", v.getName()).put("taal", v.getLocale().getLanguage()).put("land", v.getLocale().getCountry()).put("q", v.getQuality()).put("net", v.isNetworkConnectionRequired()).put("weg", v.getFeatures() != null && v.getFeatures().contains("notInstalled")));
         } catch (Exception e) { /* dan alleen de gewone stem */ }
         return l.toString();
     }
@@ -52,9 +54,9 @@ final class Stem extends UtteranceProgressListener implements TextToSpeech.OnIni
     @Override public void onInit(int stand) {
         try {
             if (stand != TextToSpeech.SUCCESS) { stop(); return; }
-            int t = tts.setLanguage(new Locale("nl", "NL"));
-            if (t < 0) t = tts.setLanguage(new Locale("nl"));
-            if (nog == 0) { melder.lijst(stand == TextToSpeech.SUCCESS && t >= 0 ? lijst() : "[]"); stop(); return; }
+            if (nog == 0) { melder.lijst(lijst()); stop(); return; }
+            int t = tts.setLanguage(taal);
+            if (t < 0) t = tts.setLanguage(new Locale(taal.getLanguage()));
             if (t < 0) { stop(); return; }
             if (!stem.isEmpty()) try { for (Voice v : tts.getVoices()) if (v.getName().equals(stem)) { tts.setVoice(v); break; } } catch (Exception e) { /* dan de gewone stem */ }
             tts.setSpeechRate(tempo);

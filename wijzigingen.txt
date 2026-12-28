@@ -1,3 +1,2 @@
-Kies zelf een stem voor je overzicht op tv, van je toestel of van Home Assistant
-Nieuwe butlerstijl, met een eigen aanspreekvorm
-Luister meteen hoe een stem klinkt
+Overzicht op tv kan nu ook in het Engels, beeld en stem samen
+Kies uit Britse en Amerikaanse stemmen op je toestel
