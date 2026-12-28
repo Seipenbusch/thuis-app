@@ -49,7 +49,7 @@ import org.json.JSONObject;
 /** Het enige scherm: toont de app uit assets en, alleen tijdens inloggen, de pagina van Home Assistant. */
 public final class Scherm extends Activity {
     private static final String APP = "file:///android_asset/index.html";
-    private static final int SPRAAK = 7, FOTO = 8, CAMERA = 9;
+    private static final int SPRAAK = 7, FOTO = 8, CAMERA = 9, MELDING = 10;
     private Oog oog;
     private int kijk = 0;                     // 0 niet kijken, 1 alleen dichtbij, 2 hele kamer
     private String gewacht;                   // antwoord van Spotify dat binnenkwam terwijl de browser voor stond
@@ -136,10 +136,20 @@ public final class Scherm extends Activity {
     }
 
     private void js(final String s) { runOnUiThread(new Runnable() { @Override public void run() { if (eigen && !isDestroyed()) web.evaluateJavascript(s, null); } }); }
+    private void melding(String stand) { js("window.onMeld&&onMeld('" + stand + "')"); }
+    private boolean magMelden() {
+        try { Object m = getSystemService(NOTIFICATION_SERVICE); return (Boolean) m.getClass().getMethod("areNotificationsEnabled").invoke(m); } catch (Exception e) { return true; }
+    }
     private void camera(String stand) { js("window.onCam&&onCam('" + stand + "')"); }
+
+    @Override protected void onNewIntent(android.content.Intent i) {
+        super.onNewIntent(i);
+        if ("energie".equals(i.getStringExtra("tab"))) js("typeof ACT!=='undefined'&&ACT.tab('energie')");
+    }
 
     @Override public void onRequestPermissionsResult(int vraag, String[] r, int[] u) {
         if (vraag == CAMERA) camera(magCamera() ? "ok" : "nee");
+        if (vraag == MELDING) melding(magMelden() ? "ok" : "nee");
     }
 
     @Override protected void onActivityResult(int vraag, int uitkomst, Intent i) {
@@ -287,6 +297,19 @@ public final class Scherm extends Activity {
         @JavascriptInterface public void cam(final int k) {
             if (!eigen) return;
             runOnUiThread(new Runnable() { @Override public void run() { if (kijk != k) { kijk = k; kijken(); } } });
+        }
+
+        /** Instellingen voor de melding bij goedkope stroom. */
+        @JavascriptInterface public void stroom(String keuze) {
+            if (!eigen || keuze == null || keuze.length() > 200) return;
+            Stroom.stel(getApplicationContext(), keuze);
+        }
+
+        @JavascriptInterface public void meldask() {
+            if (!eigen) return;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                if (magMelden()) melding("ok"); else if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, MELDING); else melding("nee");
+            } });
         }
 
         @JavascriptInterface public void camask() {

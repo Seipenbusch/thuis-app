@@ -1,3 +1,3 @@
-Tv aanzetten: koppel de app met je tv, dan stuurt hij zelf de aan-toets
-Tv aanzetten via SmartThings, als dat in Home Assistant gekoppeld is
-Gaat de tv niet aan, dan zie je waar het vastloopt
+Muziek loopt nu via Music Assistant: zoeken, playlists, radio, wachtrij en wisselen van speaker
+Stroom: zie wanneer het het goedkoopst is en krijg een melding
+Rustscherm: kies wat je van je agenda ziet

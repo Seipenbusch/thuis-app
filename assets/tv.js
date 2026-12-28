@@ -80,12 +80,12 @@ document.addEventListener('submit', (e) => {
 /* ---------- Spotify: laatst afgespeeld ---------- */
 let recT = 0, recKey = null, recWait = 0;
 async function loadRecent() {
-  const s = realSpot(); if (sp && online) { recT = Date.now(); try { ui.recent = await spRecent(); save('recent', ui.recent); return render(); } catch { /* dan via Home Assistant */ } } if (!s || !live(s) || !can(s, 131072)) return; recT = Date.now();
+  if (maOn()) { ui.recent = maRecent(); return render(); } const s = realSpot(); if (sp && online) { recT = Date.now(); try { ui.recent = await spRecent(); save('recent', ui.recent); return render(); } catch { /* dan via Home Assistant */ } } if (!s || !live(s) || !can(s, 131072)) return; recT = Date.now();
   try { const l = await browse(s, (c) => /recently_played/.test(c.media_content_type + c.media_content_id), 50), seen = new Set(); ui.recent = l.filter((g) => !seen.has(g.media_content_id) && seen.add(g.media_content_id)).slice(0, 24); save('recent', ui.recent); render(); } catch { recT = Date.now() - 240000; }
 }
 /* Spotify zet een nummer pas in de geschiedenis als het even heeft gespeeld of klaar is. */
 function followSpot() {
-  const s = realSpot(); if (!online || !s) return; if (Date.now() - recT > 300000) loadRecent();
+  const s = realSpot(); if (!online || !s || maOn()) return; if (Date.now() - recT > 300000) loadRecent();
   const a = at(s), k = (a.media_content_id || '') + (a.media_title || ''); if (recKey !== null && k !== recKey) { clearTimeout(recWait); recWait = setTimeout(loadRecent, 8000); } recKey = k;
   if (S[s].state === 'playing' && a.media_playlist) { const u = load('listuse', {}); if (Date.now() - (u[a.media_playlist] || 0) > 60000) { u[a.media_playlist] = Date.now(); save('listuse', u); } }
 }

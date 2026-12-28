@@ -94,7 +94,7 @@ async function loadAgenda(force) {
   try {
     const z = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
     const res = await fetchData('calendar', 'get_events', { start_date_time: z(day0()), end_date_time: z(day0(-7)) }, l), out = [];
-    for (const i in res) for (const e of res[i].events || []) { const all = !/T/.test(e.start), p = (v) => (all ? new Date(v + 'T00:00:00') : new Date(v)); out.push({ t: e.summary || 'Afspraak', where: e.location || '', all, s: p(e.start), e: p(e.end) }); }
+    for (const i in res) for (const e of res[i].events || []) { const all = !/T/.test(e.start), p = (v) => (all ? new Date(v + 'T00:00:00') : new Date(v)); out.push({ t: e.summary || 'Afspraak', where: e.location || '', all, s: p(e.start), e: p(e.end), c: i }); }
     ui.events = out.sort((a, b) => a.s - b.s || b.all - a.all); render();
   } catch { agendaT = 0; }
 }
@@ -104,57 +104,24 @@ const evRow = (e, d, place) => `<span class="ev"><span>${e.all || e.s < d ? 'Hel
 PAGES.agenda = () => back('thuis', 'Thuis') + head('Agenda') + ([0, 1, 2, 3, 4, 5, 6].map((i) => { const d = day0(-i), l = eventsOn(d); return l.length ? `<section class="card"><h2>${i === 1 ? 'Morgen' : esc(dayName(d))}<span class="mu" style="font-weight:400"> ${esc(d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' }))}</span></h2>${l.map((e) => evRow(e, d, true)).join('')}</section>` : ''; }).join('') || '<section class="card"><p class="mu">De komende zeven dagen staat er niets gepland.</p></section>');
 
 /* ---------- stroomprijzen ---------- */
-let priceT = 0;
-async function loadPrices(force) {
-  if (!force && Date.now() - priceT < 900000) return; priceT = Date.now();
-  const src = [['energyzero', 'get_energy_prices'], ['easyenergy', 'get_energy_usage_prices'], ['nordpool', 'get_prices_for_date']];
-  for (const [d, s] of src) try {
-    const en = (await call('config_entries/get', { domain: d })).find((e) => e.state === 'loaded'); if (!en) continue;
-    const ymd = (x) => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`, h = {};
-    const put = (t, v) => { const k = new Date(String(t).replace(' ', 'T')); k.setMinutes(0, 0, 0); (h[+k] = h[+k] || []).push(v); };
-    for (const day of [day0(), day0(-1)]) try {
-      if (d === 'nordpool') { const res = await fetchData(d, s, { config_entry: en.entry_id, date: ymd(day), currency: 'EUR' }); for (const e of Object.values(res)[0] || []) put(e.start, (e.price / 1000) * 1.21); }
-      else for (const e of (await fetchData(d, s, { config_entry: en.entry_id, incl_vat: true, start: ymd(day) + ' 00:00:00', end: ymd(day) + ' 23:59:59' })).prices || []) put(e.timestamp, e.price);
-    } catch {}
-    const from = +day0(), to = +day0(-2), l = Object.entries(h).map(([t, v]) => ({ t: new Date(+t), v: sum(v) / v.length })).filter((x) => +x.t >= from && +x.t < to).sort((a, b) => a.t - b.t);
-    if (l.length) { ui.prices = l; return render(); }
-  } catch {}
-  if (online) { ui.prices = null; ui.noPrices = true; render(); }
-}
 const ct = (v) => nl(v * 100, 1) + ' ct';
-const hourNow = () => { const d = new Date(); d.setMinutes(0, 0, 0); return +d; };
-function cheapest(n = 3) { const l = (ui.prices || []).filter((x) => +x.t >= hourNow()); let b = null; for (let i = 0; i + n <= l.length; i++) { if (l[i + n - 1].t - l[i].t !== (n - 1) * 36e5) continue; const v = sum(l.slice(i, i + n).map((x) => x.v)) / n; if (!b || v < b.v - 1e-9) b = { v, s: l[i].t, e: new Date(+l[i + n - 1].t + 36e5) }; } return b; }
-const span2 = (b) => `${sameDay(b.s, day0()) ? '' : 'morgen '}${b.s.getHours()}:00 tot ${b.e.getHours()}:00`;
-function priceCard() {
-  const p = (ui.prices || []).find((x) => +x.t === hourNow()), b = cheapest(); if (!p) return '';
-  return `<button class="card" style="text-align:left;justify-content:space-between" ${act('tab', 'energie')}><span class="sb"><h2>Stroomprijs</h2><span class="mu">per kWh</span></span><span class="sb" style="align-items:flex-end"><span class="big">${ct(p.v)}</span>${b ? `<span class="mu" style="text-align:right">Goedkoopst<br><b style="color:var(--ink);font-weight:500">${span2(b)}</b></span>` : ''}</span></button>`;
-}
-function priceBlock() {
-  if (!ui.prices) return ui.noPrices ? '<section class="card"><h2>Stroomprijzen per uur</h2><p class="mu">Voeg in Home Assistant de integratie EnergyZero toe. Die is gratis en vraagt geen account. Daarna zie je hier de goedkoopste uren.</p></section>' : '';
-  const day = ui.pday === 'morgen' ? day0(-1) : day0(), l = ui.prices.filter((x) => sameDay(x.t, day)), tm = ui.prices.some((x) => sameDay(x.t, day0(-1))), b = cheapest(), now = ui.prices.find((x) => +x.t === hourNow());
-  const hi = Math.max(0.01, ...l.map((x) => x.v)), lo = Math.min(0, ...l.map((x) => x.v)), sp = hi - lo, y = (v) => (100 * (v - lo)) / sp, sel = l[ui.pbar], marks = [...new Set([lo, 0, hi / 2, hi])].filter((v, i, a) => !(v < 0 && y(0) < 12));
-  return `<section class="card"><div class="sb" style="flex-wrap:wrap"><div><h2>Stroomprijzen per uur</h2><p class="mu">${sel ? sel.t.getHours() + ':00 tot ' + ((sel.t.getHours() + 1) % 24 || 24) + ':00, ' + ct(sel.v) : (now ? 'Nu ' + ct(now.v) + '. ' : '') + (b ? 'Goedkoopste drie uur: ' + span2(b) : '')}</p></div>${tm ? `<div style="display:flex;gap:6px">${pill('Vandaag', ui.pday !== 'morgen', 'pday', '')}${pill('Morgen', ui.pday === 'morgen', 'pday', 'morgen')}</div>` : ''}</div>
-<div class="chart"><div class="plot" style="height:170px">${marks.map((v) => `<i style="bottom:${y(v)}%"></i>`).join('')}<div class="pbars">${l.map((x, i) => `<button class="${b && x.t >= b.s && x.t < b.e ? 'lo' : ''}" aria-pressed="${ui.pbar === i}" aria-label="${x.t.getHours()}:00, ${ct(x.v)}" ${act('pbar', i)}><i style="bottom:${y(Math.min(0, x.v))}%;height:${Math.max(0.8, (100 * Math.abs(x.v)) / sp)}%"></i></button>`).join('')}</div></div><div class="ax" style="height:170px">${marks.map((v) => `<span style="bottom:${y(v)}%">${nl(v * 100, 0)}</span>`).join('')}</div></div><div class="xl">${l.map((x, i) => `<span>${i % 6 === 0 ? x.t.getHours() + ':00' : ''}</span>`).join('')}</div><p class="mu" style="font-size:14px">In cent per kWh, inclusief btw. Energiebelasting en de opslag van je leverancier komen er nog bij.</p></section>`;
-}
-ACT.pday = (v) => { ui.pday = v; ui.pbar = null; render(); };
-ACT.pbar = (v) => { ui.pbar = ui.pbar === +v ? null : +v; render(); };
 const energieBase = PAGES.energie;
-PAGES.energie = () => { const h = energieBase(), t = head('Energie'); return t + priceBlock() + h.slice(t.length); };
+PAGES.energie = () => { const h = energieBase(), t = head('Energie'); return t + priceCard() + h.slice(t.length); };
 
 /* ---------- goedemorgen en meedimmen ---------- */
 function morningSteps() {
-  const a = getAct('Goedemorgen'), out = [], r = rooms().find((x) => x.id === a.room) || mainRoom(), c = coffee(), s = realSpot();
+  const a = getAct('Goedemorgen'), out = [], r = rooms().find((x) => x.id === a.room) || mainRoom(), c = coffee(), s = realSpot(), mv = maOn() ? (/^ma:/.test(a.speaker) && S[a.speaker.slice(3)] ? a.speaker.slice(3) : getSpot()) : '';
   if (a.light !== 'niet' && r) for (const [l, d] of lampOn(r.lights.filter(live), a.bri, a.col, +a.fade)) out.push(['light', 'turn_on', l, d]);
   if (a.coffee && c && c.power) out.push(['switch', 'turn_on', c.power, {}]);
-  if (a.list && /^ma:/.test(a.speaker)) { const [t, i] = split(a.list), m = a.speaker.slice(3), u = maUri(i); if (S[m] && u) { if (a.vol) out.push(['media_player', 'volume_set', m, { volume_level: a.vol / 100 }]); out.push(['music_assistant', 'play_media', m, u]); } }
+  if (a.list && mv) { const [t, i] = split(a.list), m = mv, u = maUri(i, t); if (u) { if (a.vol) out.push(['media_player', 'volume_set', m, { volume_level: a.vol / 100 }]); out.push(['music_assistant', 'play_media', m, u]); } }
   else if (s && a.list) { const [t, i] = split(a.list); if (a.speaker) out.push(['media_player', 'select_source', s, { source: a.speaker }]); if (a.vol) out.push(['media_player', 'volume_set', s, { volume_level: a.vol / 100 }]); out.push(['media_player', 'play_media', s, { media_content_type: t, media_content_id: i }]); }
   return out;
 }
 function morningCard() {
-  const a = getAct('Goedemorgen'), n = 'Goedemorgen', s = realSpot(), c = coffee(), o = (v, l, x) => `<option value="${esc(v)}" ${String(v) === String(x) ? 'selected' : ''}>${esc(l)}</option>`, f = (l, k, h) => `<label class="field">${l}<select id="a-${n}-${k}" data-c="act" data-v="${n}|${k}">${h}</select></label>`;
+  const a = getAct('Goedemorgen'), n = 'Goedemorgen', s = getSpot(), c = coffee(), o = (v, l, x) => `<option value="${esc(v)}" ${String(v) === String(x) ? 'selected' : ''}>${esc(l)}</option>`, f = (l, k, h) => `<label class="field">${l}<select id="a-${n}-${k}" data-c="act" data-v="${n}|${k}">${h}</select></label>`;
   const lists = (ui.lists || []).map((g) => [g.media_content_type + '|' + g.media_content_id, g.title]); if (a.list && !lists.some(([v]) => v === a.list)) lists.unshift([a.list, 'Gekozen playlist']);
   return `<section class="card"><h2>${n}</h2>${f('Licht', 'light', o('sfeer', 'Langzaam aan', a.light) + o('niet', 'Lampen niet aanpassen', a.light))}${a.light === 'niet' ? '' : f('Kamer', 'room', o('', 'Automatisch' + (mainRoom() ? ': ' + mainRoom().name : ''), a.room) + rooms().filter((q) => q.lights.length).map((q) => o(q.id, q.name, a.room)).join('')) + `<label class="field">Helderheid<span class="sb"><input type="range" min="1" max="100" value="${a.bri}" data-r="act" data-v="${n}|bri"><span class="val">${a.bri}%</span></span></label><div class="sws">${COL.map((q) => `<button aria-label="${q[0]}" aria-pressed="${a.col === q[0]}" ${act('actcol', n + '|' + q[0])}><span style="background:${q[1]}"></span></button>`).join('')}</div>` + f('Tijd tot volle sterkte', 'fade', [0, 1, 5, 10, 15, 30].map((v) => o(v, v ? mins(v) : 'Meteen', a.fade)).join(''))}
-${s ? f('Playlist op Spotify', 'list', o('', 'Geen muziek', a.list) + lists.map(([v, l]) => o(v, l, a.list)).join('')) + (a.list ? (a.speaker ? '' : '<p class="mu">Kies ook een speaker. ’s Ochtends speelt er nog niets, dus dan weet Spotify niet waar het moet beginnen.</p>') + f('Speaker', 'speaker', o('', 'Laatst gebruikte', a.speaker) + [...new Set([...(at(s).source_list || []), ...(a.speaker && !/^ma:/.test(a.speaker) ? [a.speaker] : [])])].map((v) => o(v, v, a.speaker)).join('') + maList().map((i) => o('ma:' + i, name(i), a.speaker)).join('')) + `<label class="field">Volume<span class="sb"><input type="range" min="1" max="100" value="${a.vol}" data-r="act" data-v="${n}|vol"><span class="val">${a.vol}%</span></span></label>` : '') : ''}
+${s ? f('Playlist', 'list', o('', 'Geen muziek', a.list) + lists.map(([v, l]) => o(v, l, a.list)).join('')) + (a.list ? (a.speaker || maOn() ? '' : '<p class="mu">Kies ook een speaker. ’s Ochtends speelt er nog niets, dus dan weet Spotify niet waar het moet beginnen.</p>') + f('Speaker', 'speaker', o('', 'Laatst gebruikte', a.speaker) + (maOn() ? '' : [...new Set([...(at(s).source_list || []), ...(a.speaker && !/^ma:/.test(a.speaker) ? [a.speaker] : [])])].map((v) => o(v, v, a.speaker)).join('')) + (maOn() ? maList() : []).map((i) => o('ma:' + i, name(i), a.speaker)).join('')) + `<label class="field">Volume<span class="sb"><input type="range" min="1" max="100" value="${a.vol}" data-r="act" data-v="${n}|vol"><span class="val">${a.vol}%</span></span></label>` : '') : ''}
 ${c && c.power ? `<div class="sb"><b style="font-weight:500">Koffieapparaat aanzetten</b>${sw(a.coffee, 'acttog', n + '|coffee', 'Koffieapparaat aanzetten')}</div>` : ''}<button class="pill" ${act('run', n)}>Nu proberen</button><p class="mu">Elke ochtend vanzelf? Maak een automatisering met een vaste tijd en kies daar Goedemorgen.</p></section>`;
 }
 let filmT = null;
@@ -190,15 +157,15 @@ function moreDevices(fld) {
 /* ---------- rustscherm ---------- */
 let touched = Date.now(), resting = false, shift = 0;
 const restMin = () => (cfg.rest == null ? (Math.min(innerWidth, innerHeight) >= 600 ? 5 : 0) : cfg.rest);
-function restSettings(fld) { const m = restMin(); return fld('Rustscherm met klok', `<select id="c-rest" data-c="cfg" data-v="rest">${[[0, 'Niet gebruiken'], [1, 'Na 1 minuut'], [2, 'Na 2 minuten'], [5, 'Na 5 minuten'], [10, 'Na 10 minuten'], [30, 'Na 30 minuten']].map(([v, l]) => `<option value="${v}" ${m === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`) + `<div class="sb"><b style="font-weight:500">Rustscherm ’s nachts extra donker</b>${sw(cfg.nightdim, 'nightdim', '', 'Rustscherm ’s nachts extra donker')}</div>${N && N.cam ? fld('Donker tot er iemand is', `<select id="c-sense" data-c="cfg" data-v="sense">${[['', 'Uit'], ['dicht', 'Aan bij iemand dichtbij'], ['kamer', 'Aan bij beweging in de kamer']].map(([v, l]) => `<option value="${v}" ${(cfg.sense || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`) + `<p class="mu">${ui.camfout === 'nee' && cfg.sense ? 'De app mag de camera niet gebruiken. Sta dit toe bij de instellingen van je toestel, Apps, Thuis, Machtigingen.' : ui.camfout === 'fout' && cfg.sense ? 'De camera werkt nu niet. Het rustscherm blijft daarom zichtbaar.' : 'Het rustscherm wordt zwart als er een halve minuut niets beweegt. De voorcamera kijkt alleen tijdens het rustscherm. Beelden worden niet bewaard of verstuurd.'}</p>` : ''}<button class="pill" ${act('restnow')}>Bekijk het rustscherm</button>${restMin() && N && !cfg.awake ? '<p class="mu">Zet ook Scherm aan houden aan, anders gaat het scherm vanzelf uit.</p>' : ''}`; }
+function restSettings(fld) { const m = restMin(); return fld('Rustscherm met klok', `<select id="c-rest" data-c="cfg" data-v="rest">${[[0, 'Niet gebruiken'], [1, 'Na 1 minuut'], [2, 'Na 2 minuten'], [5, 'Na 5 minuten'], [10, 'Na 10 minuten'], [30, 'Na 30 minuten']].map(([v, l]) => `<option value="${v}" ${m === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`) + `<div class="sb"><b style="font-weight:500">Rustscherm ’s nachts extra donker</b>${sw(cfg.nightdim, 'nightdim', '', 'Rustscherm ’s nachts extra donker')}</div>${N && N.cam ? fld('Donker tot er iemand is', `<select id="c-sense" data-c="cfg" data-v="sense">${[['', 'Uit'], ['dicht', 'Aan bij iemand dichtbij'], ['kamer', 'Aan bij beweging in de kamer']].map(([v, l]) => `<option value="${v}" ${(cfg.sense || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`) + `<p class="mu">${ui.camfout === 'nee' && cfg.sense ? 'De app mag de camera niet gebruiken. Sta dit toe bij de instellingen van je toestel, Apps, Thuis, Machtigingen.' : ui.camfout === 'fout' && cfg.sense ? 'De camera werkt nu niet. Het rustscherm blijft daarom zichtbaar.' : 'Het rustscherm wordt zwart als er een halve minuut niets beweegt. De voorcamera kijkt alleen tijdens het rustscherm. Beelden worden niet bewaard of verstuurd.'}</p>` : ''}${restExtra(fld)}<button class="pill" ${act('restnow')}>Bekijk het rustscherm</button>${restMin() && N && !cfg.awake ? '<p class="mu">Zet ook Scherm aan houden aan, anders gaat het scherm vanzelf uit.</p>' : ''}`; }
 ACT.nightdim = () => { setCfg('nightdim', !cfg.nightdim); render(); };
 ACT.restnow = () => setTimeout(restOn, 300);
 function restDraw() {
   const n = new Date(), w = getWeather(), night = cfg.nightdim && (n.getHours() >= 23 || n.getHours() < 7);
-  const m = nowArt();
-  const d = n.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }), e = $('#rust'), next = (ui.events || []).find((q) => !q.all && q.s > n && sameDay(q.s, day0()));
+  const m = nowArt(), ag = restAgenda(n);
+  const d = n.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }), e = $('#rust');
   e.className = night ? 'nacht' : ''; const h = document.createElement('div'); h.id = 'rust';
-  h.className = e.className; h.innerHTML = `${m ? img(m[0]) : ''}<div class="rc" style="transform:translate(${Math.round(18 * Math.sin(shift))}px,${Math.round(14 * Math.cos(shift * 1.3))}px)"><div><time>${clock(n)}</time><p style="margin-top:14px">${esc(d[0].toUpperCase() + d.slice(1))}</p>${w && live(w) ? `<div class="rw">${wxIcon(window.nightIcon(S[w].state, n), 40)}<span>${deg(at(w).temperature)} ${esc(wxText(S[w].state).toLowerCase())}</span></div>` : ''}${next ? `<p style="margin-top:10px">${clock(next.s)} ${esc(next.t)}</p>` : ''}${timers.map((t) => `<p style="margin-top:10px">Timer <span data-end="${t.id}">${left(t)}</span></p>`).join('')}</div>${m ? `<div class="rm">${img(m[0])}<b>${esc(m[1])}</b><span>${esc(m[2])}</span></div>` : ''}</div>`;
+  h.className = e.className; h.innerHTML = `${m ? img(m[0]) : ''}<div class="rc" style="transform:translate(${Math.round(18 * Math.sin(shift))}px,${Math.round(14 * Math.cos(shift * 1.3))}px)"><div><time>${clock(n)}</time><p style="margin-top:14px">${esc(d[0].toUpperCase() + d.slice(1))}</p>${w && live(w) ? `<div class="rw">${wxIcon(window.nightIcon(S[w].state, n), 40)}<span>${deg(at(w).temperature)} ${esc(wxText(S[w].state).toLowerCase())}</span></div>` : ''}${restNext(n)}${restPrice()}${timers.map((t) => `<p style="margin-top:10px">Timer <span data-end="${t.id}">${left(t)}</span></p>`).join('')}${m && ag ? `<p style="margin-top:10px">${esc(m[1])}${m[2] ? ', ' + esc(m[2]) : ''}</p>` : ''}</div>${ag}${m && !ag ? `<div class="rm">${img(m[0])}<b>${esc(m[1])}</b><span>${esc(m[2])}</span></div>` : ''}</div>`;
   morph(e, h); if (N && N.bright) N.bright(night ? 0.02 : -1);
 }
 window.nightIcon = (c, t) => night(c, t);

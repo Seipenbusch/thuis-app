@@ -14,7 +14,7 @@ const MTAB = {
   },
   muziek() {
     const s = getSpot(), rec = ui.recent || [], l = myLists(); return `<div class="row" data-k="am">${pill('Muziek', S[s].state === 'playing', 'activity', 'Muziek')}${lights().some(canColor) ? pill('Lampen kleuren mee', cfg.sync.on, 'sync') : ''}${sleepPill()}</div>` + musicFull(s) + spotSearch()
-      + (ui.found ? '' : wallOf('Laatst afgespeeld', more1('rec', rec, wide() ? 8 : 6), s, 'sqs') + moreBtn('rec', rec, wide() ? 8 : 6) + wallOf('Je playlists', more1('lst', l, wide() ? 12 : 8), s, 'sqs') + moreBtn('lst', l, wide() ? 12 : 8)) + (sp ? `<button class="pill ghost" style="align-self:flex-start" ${act('splogout')}>Spotify-zoeken afmelden</button>` : '');
+      + (ui.found ? '' : wallOf('Laatst afgespeeld', more1('rec', rec, wide() ? 8 : 6), s, 'sqs') + moreBtn('rec', rec, wide() ? 8 : 6) + wallOf('Je playlists', more1('lst', l, wide() ? 12 : 8), s, 'sqs') + moreBtn('lst', l, wide() ? 12 : 8) + (maOn() ? wallOf('Radio', ui.radio, s, 'sqs') + (!l.length ? `<p class="mu">${ui.maerr ? 'Music Assistant antwoordt niet. ' + esc(ui.maerr) : 'Nog geen playlists. Controleer in Music Assistant of Spotify is toegevoegd en gesynchroniseerd.'}</p>` : '') : '')) + (sp && !maOn() ? `<button class="pill ghost" style="align-self:flex-start" ${act('splogout')}>Spotify-zoeken afmelden</button>` : '');
   },
   gamen() {
     const x = getXbox(), t = getTv(), l = ui.games || []; return `<div class="row" data-k="ag">${pill('Gamen', playerOn(x), 'activity', 'Gamen')}${lights().some(canColor) ? pill('Lampen kleuren mee', cfg.sync.on, 'sync') : ''}</div>` + hero(x, true) + (t && playerOn(t) ? `<section class="card"><div class="sb"><h2>Volume van de tv</h2></div>${volRow(t, 'vol')}</section>` : '')

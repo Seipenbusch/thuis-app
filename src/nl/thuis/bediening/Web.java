@@ -19,7 +19,7 @@ final class Web {
 
     static boolean mag(String u, boolean post) {
         if (post) return u.equals("https://accounts.spotify.com/api/token");
-        return u.matches("https://gpsgadget\\.buienradar\\.nl/data/raintext\\?lat=-?\\d{1,2}\\.\\d{1,4}&lon=-?\\d{1,3}\\.\\d{1,4}")
+        return u.matches("https://public\\.api\\.energyzero\\.nl/public/v1/prices\\?energyType=ENERGY_TYPE_ELECTRICITY&date=\\d{2}-\\d{2}-\\d{4}&interval=INTERVAL_HOUR") || u.matches("https://gpsgadget\\.buienradar\\.nl/data/raintext\\?lat=-?\\d{1,2}\\.\\d{1,4}&lon=-?\\d{1,3}\\.\\d{1,4}")
             || u.startsWith("https://api.spotify.com/v1/search?") || u.startsWith("https://api.spotify.com/v1/me/player/recently-played?");
     }
 

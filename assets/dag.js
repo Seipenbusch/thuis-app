@@ -92,7 +92,7 @@ function nightCard() {
 
 /* ---------- indeling van het thuisscherm, per toestel ---------- */
 function powerCard() {
-  const h = new Date().getHours(), w = powerNow(meters()), st = ui.stats; if (w == null && !st.impH) return priceCard();
+  const h = new Date().getHours(), w = powerNow(meters()), st = ui.stats; if (w == null && !st.impH) return priceMini();
   const spark = st.impH ? st.impH.slice(Math.max(0, h - 11), Math.max(12, h + 1)) : null, top = spark ? Math.max(0.05, ...spark) : 1;
   return `<button class="card" style="text-align:left;justify-content:space-between" ${act('tab', 'energie')}><span class="sb"><h2>Stroom</h2><span class="mu">${st.impH ? nl(sum(st.impH)) + ' kWh vandaag' : ''}</span></span><span class="sb" style="align-items:flex-end"><span class="big">${w != null ? w.toLocaleString('nl-NL') + ' W' : '–'}</span>${spark ? `<span class="spark">${spark.map((v) => `<i style="height:${Math.max(3, (100 * v) / top)}%"></i>`).join('')}</span>` : ''}</span></button>`;
 }
@@ -100,6 +100,6 @@ function roomsCard() { const l = rooms().filter((r) => r.lights.length); return 
 /* naam, breedte in zesden, standaard aan; de tegels zelf staan in raster.js */
 const BLOCKS = {
   weer: ['Weer', 0, 1], agenda: ['Agenda', 0, 1], muziek: ['Muziek', 0, 1], lijst: ['Boodschappen', 0, 1], stroom: ['Stroom', 0, 1], koffie: ['Koffie', 0, 1], warm: ['Verwarming', 0, 1], robot: ['Robotstofzuiger', 0, 1],
-  lampen: ['Lampen per kamer', 0, 0], tv: ['Televisie', 0, 0], recent: ['Laatst afgespeeld', 0, 0], regen: ['Buienradar', 0, 1], reis: ['Reistijd', 0, 1], plex: ['Plex', 0, 1], xbox: ['Xbox', 0, 0], ruimte: ['Ruimte met lamp', 0, 0], klok: ['Grote klok', 0, 0]
+  lampen: ['Lampen per kamer', 0, 0], tv: ['Televisie', 0, 0], recent: ['Laatst afgespeeld', 0, 0], regen: ['Buienradar', 0, 1], prijs: ['Goedkope stroom', 0, 0], reis: ['Reistijd', 0, 1], plex: ['Plex', 0, 1], xbox: ['Xbox', 0, 0], ruimte: ['Ruimte met lamp', 0, 0], klok: ['Grote klok', 0, 0]
 };
 const layout = () => { const l = (cfg.home || []).filter((q) => BLOCKS[q.k]); return [...l, ...Object.keys(BLOCKS).filter((k) => !l.some((q) => q.k === k)).map((k) => ({ k, on: !!BLOCKS[k][2] }))]; };

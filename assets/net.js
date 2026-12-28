@@ -68,22 +68,6 @@ ACT.wakeok = () => { ui.wakefail = ''; render(); };
 const stPick = () => { const l = Object.keys(S).filter((i) => plat(i) === 'smartthings' && ['media_player', 'switch'].includes(dom(i))); return l.length ? `<label class="field">Je tv in SmartThings<select id="c-tvst" data-c="cfg" data-v="tvst"><option value="">Automatisch${stTv() ? ': ' + esc(name(stTv())) : ''}</option>${l.map((i) => `<option value="${esc(i)}" ${cfg.tvst === i ? 'selected' : ''}>${esc(name(i))}</option>`).join('')}</select></label>` : ''; };
 const wakeCard = () => `<section class="card"><div><h2>Tv aanzetten</h2><p class="mu">${stTv() ? 'De app zet je tv aan via SmartThings (' + esc(name(stTv())) + ').' : tvMacs().length ? 'De app weet hoe hij je tv wakker maakt.' : 'Hiervoor heeft de app het mac-adres van je tv nodig.'}${ui.kabel ? ' Je tv zit met een kabel in het netwerk, dus vul het adres hieronder zelf in.' : ''}</p></div>${pairCard()}${stPick()}<ol class="steps">${WAKETIPS}</ol>${macField()}${stTv() ? '' : ST_HELP}</section>`;
 
-/* ---------- speakers via Music Assistant ---------- */
-const isMa = (i) => plat(i) === 'music_assistant';
-const maUri = (c) => { const m = String(c).match(/spotify:(track|album|artist|playlist):(\w+)/); return m && { media_id: `spotify://${m[1]}/${m[2]}`, media_type: m[1] }; };
-async function playMa(i, t, c) {
-  const u = maUri(c); if (!live(i)) return toast(name(i) + ' is niet bereikbaar'); if (!u) return toast('Dit kan niet op deze speaker'); toast('Start op ' + name(i));
-  try { await call('call_service', { domain: 'music_assistant', service: 'play_media', service_data: u, target: { entity_id: i } }); } catch (e) { toast('Afspelen lukt niet. Is Spotify toegevoegd in Music Assistant? ' + e.message); }
-}
-ACT.spkr = async (v) => {
-  const [k, n] = split(v), old = getSpot(); if (k === 'ma') { if (old !== n && S[old] && S[old].state === 'playing') svc('media_player', 'media_pause', old); setCfg('spk', n); toast(name(n) + ' gekozen'); return render(); }
-  if (isMa(old) && S[old].state === 'playing') svc('media_player', 'media_pause', old); setCfg('spk', ''); render(); spotOn(n);
-};
-function speakers(s) {
-  const r = realSpot(), src = (r && at(r).source_list) || [], m = maList(), a = at(r).source, ready1 = isMa(s) || spotReady(s);
-  return `${!ready1 && live(s) ? `<p class="mu">${src.length || m.length ? 'Kies waar je wilt luisteren.' : 'Spotify ziet nu geen speakers.'}</p>` : ''}${src.length || m.length ? `<div class="fill">${m.map((i) => pill(name(i), i === s, 'spkr', 'ma|' + i)).join('')}${src.slice(0, 6).map((n) => pill(n, !isMa(s) && n === a, 'spkr', 'sp|' + n)).join('')}</div>` : ''}<div class="fill">${r && live(r) && !spotReady(r) ? `<button class="pill" ${act('seek')} ${ui.seek ? 'disabled' : ''}>${ui.seek ? 'Bezig met zoeken' : 'Zoek speakers'}</button>` : ''}${m.length ? '' : `<button class="pill" ${act('sheet', 'nest')}>Google Nest toevoegen</button>`}</div>`;
-}
-
 /* ---------- zit Home Assistant in een afgesloten Docker-netwerk? ---------- */
 let netT = 0;
 async function loadNet() { if (!online || Date.now() - netT < 6e5) return; netT = Date.now(); try { const r = await call('network'); ui.net = (r.adapters || []).filter((x) => x.enabled).flatMap((x) => (x.ipv4 || []).map((q) => q.address)).filter((q) => !/^(127|169\.254)\./.test(q)); render(); } catch { ui.net = null; } }

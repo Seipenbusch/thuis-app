@@ -64,7 +64,7 @@ const openings = () => ids('binary_sensor').filter((i) => on(i) && ['door', 'win
 function stillOn() {
   const l = rooms().map((r) => ({ t: r.name, d: (n => n + (n === 1 ? ' lamp' : ' lampen') + ' aan')(r.lights.filter(on).length), off: ['light', 'turn_off', r.lights.filter(on)] })).filter((q) => q.off[2].length), c = coffee();
   for (const [i, t] of [[getTv(), 'Televisie'], [getXbox(), 'Xbox']]) if (i && playerOn(i)) l.push({ t, d: stateText(i), off: ['media_player', 'turn_off', [i]] });
-  const s = getSpot(); if (s && S[s].state === 'playing') l.push({ t: 'Spotify', d: at(s).media_title || 'Speelt', off: ['media_player', 'media_pause', [s]] });
+  const s = getSpot(); if (s && S[s].state === 'playing') l.push({ t: musName(s), d: at(s).media_title || 'Speelt', off: ['media_player', 'media_pause', [s]] });
   if (c && c.power && on(c.power)) l.push({ t: 'Koffieapparaat', d: 'Aan', off: ['switch', 'turn_off', [c.power]] });
   for (const i of plugsOn()) l.push({ t: name(i), d: 'Aan', keep: true, off: ['switch', 'turn_off', [i]] });
   return l;

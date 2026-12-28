@@ -49,6 +49,7 @@ const TILES = {
   robot: ['Robotstofzuiger', 4, 4, 4, 3, 3, (w, h) => vacTile(w, h)],
   lampen: ['Lampen per kamer', 4, 4, 5, 3, 2, () => roomsCard()],
   tv: ['Televisie', 4, 5, 5, 3, 2, (w, h) => { const t = getTv(); return t ? tvTile(t, w, h) : ''; }],
+  prijs: ['Goedkope stroom', 4, 3, 3, 3, 2, (w, h) => priceTile(w, h)],
   regen: ['Buienradar', 4, 3, 3, 2, 2, (w, h) => (N && N.web ? rainCard(h - 126) : '')],
   reis: ['Reistijd', 4, 3, 2, 2, 2, (w, h) => tripTile(w, h)],
   plex: ['Plex', 6, 5, 5, 3, 3, (w, h) => plexTile(w, h)],

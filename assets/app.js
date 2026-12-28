@@ -133,7 +133,7 @@ async function svc(domain, service, ids, data) {
 }
 
 /* ---------- instellingen delen tussen tablet en telefoon ---------- */
-const SHARED = ['tv', 'xbox', 'spotify', 'climate', 'coffee', 'weather', 'power', 'imp', 'exp', 'gas', 'scenes', 'repo', 'act', 'cal', 'bell', 'cam', 'tflash', 'list', 'looks', 'vacuum', 'tvbox', 'tvhide', 'spotid', 'brews', 'kfav', 'tvmac', 'tvst', 'tvip'];
+const SHARED = ['tv', 'xbox', 'spotify', 'climate', 'coffee', 'weather', 'power', 'imp', 'exp', 'gas', 'scenes', 'repo', 'act', 'cal', 'bell', 'cam', 'tflash', 'list', 'looks', 'vacuum', 'tvbox', 'tvhide', 'spotid', 'brews', 'kfav', 'tvmac', 'tvst', 'tvip', 'mus'];
 async function syncCfg() {
   try {
     const r = await call('frontend/get_user_data', { key: 'thuis_app' }); const v = r && r.value;
@@ -161,9 +161,6 @@ const players = () => ids('media_player');
 const getTv = () => { const l = players(); return pick('tv', l, (i) => plat(i) === 'samsungtv') || (cfg.tv === '-' ? '' : l.find((i) => at(i).device_class === 'tv') || ''); };
 const getXbox = () => pick('xbox', players(), (i) => plat(i) === 'xbox');
 const realSpot = () => pick('spotify', players(), (i) => /^spotify/.test(plat(i)));
-const maList = () => players().filter((i) => plat(i) === 'music_assistant');
-/* Waar de muziek speelt: Spotify zelf, of een speaker via Music Assistant. */
-const getSpot = () => { const m = maList(); return m.includes(cfg.spk) ? cfg.spk : realSpot() || m[0] || ''; };
 const getClimate = () => pick('climate', ids('climate'), () => true);
 /* Wat speelt er op de Xbox? De console herkent niet elke game, het Xbox-profiel weet het dan vaak wel. */
 const noGame = (t) => !t || /^(home|xbox home|xbox|start|startscherm|dashboard|online|offline|unknown|unavailable|none)$/i.test(String(t).trim());
@@ -447,7 +444,7 @@ let exT = {};
 async function extras() {
   const x = getXbox(), s = realSpot(), old = (k) => Date.now() - (exT[k] || 0) > 600000;
   if (x && playerOn(x) && old('x')) { exT.x = Date.now(); browse(x, (c) => /^game/i.test(c.media_content_id || '')).then((l) => { ui.games = l; render(); }, () => { exT.x = 0; }); }
-  if (s && live(s) && can(s, 131072) && old('s')) { exT.s = Date.now(); browse(s, (c) => /current_user_playlists/.test(c.media_content_type + c.media_content_id)).then((l) => { ui.lists = l; save('lists', l); render(); }, () => { exT.s = Date.now() - 540000; }); }
+  if (!maOn() && s && live(s) && can(s, 131072) && old('s')) { exT.s = Date.now(); browse(s, (c) => /current_user_playlists/.test(c.media_content_type + c.media_content_id)).then((l) => { ui.lists = l; save('lists', l); render(); }, () => { exT.s = Date.now() - 540000; }); }
 }
 
 /* ---------- updates ---------- */
@@ -505,7 +502,7 @@ const skip = (s, l, v, d) => `<button class="ic" aria-label="${l} nummer" ${act(
 const playBtn = (s) => { const p = S[s].state === 'playing'; return `<button class="play" aria-label="${p ? 'Pauzeren' : 'Afspelen'}" ${act('mp', s + '|' + (p ? 'media_pause' : 'media_play'))}>${solid(p ? PAUSE : PLAY)}</button>`; };
 const ctr = (s) => `<div class="ctr">${skip(s, 'Vorige', 'media_previous_track', 'M5 5h3v14H5zM20 5v14L9 12z')}${playBtn(s)}${skip(s, 'Volgende', 'media_next_track', 'M16 5h3v14h-3zM4 5v14l11-7z')}</div>`;
 const cover = (s, w) => `<div class="art" style="width:${w}px">${svg('M9 18V6l10-2v12M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zM19 16a3 3 0 1 1-3-3 3 3 0 0 1 3 3z')}${pic(s)}</div>`;
-const song = (s) => [at(s).media_title || (live(s) ? 'Er speelt niets' : 'Spotify is niet bereikbaar'), at(s).media_artist || (live(s) ? 'Spotify' : '')];
+const song = (s) => [at(s).media_title || (live(s) ? 'Er speelt niets' : musName(s) + ' is niet bereikbaar'), at(s).media_artist || (live(s) && !isMa(s) ? 'Spotify' : '')];
 const wide = () => innerWidth >= 840;
 const mmss = (v) => Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0');
 function musicFull(s) {
@@ -588,7 +585,7 @@ ${ready ? `<section class="card" style="gap:0;padding-block:8px"><button class="
 <section class="card"><div><h2>Updates</h2><p class="mu">${v ? 'Versie ' + esc(v.name) : 'Alleen in de Android-app'}${ui.checked ? '. ' + esc(ui.checked) : ''}</p></div>${ui.update && ui.update.notes ? `<p style="font-size:15px;white-space:pre-line">${esc(ui.update.notes)}</p>` : ''}<div style="display:flex;gap:8px;flex-wrap:wrap">${ui.update ? `<button class="pill main" ${act('install')} ${ui.updating ? 'disabled' : ''}>${ui.updating ? 'Bezig met downloaden' : 'Bijwerken'}</button>` : ''}<button class="pill" ${act('check')}>Zoek naar update</button></div>${fld('Andere GitHub-repo voor updates (optioneel)', `<input id="c-repo" data-c="cfg" data-v="repo" value="${esc(cfg.repo)}" placeholder="${REPO}" autocapitalize="off" autocomplete="off" spellcheck="false">`)}<p class="mu">De app zoekt zelf naar updates op GitHub en in de map www/thuis van je Home Assistant.</p></section>
 <section class="card"><h2>Scherm</h2>${N ? `<div class="sb"><div><b style="font-weight:500">Scherm aan houden</b><p class="mu">Handig voor een vaste tablet</p></div>${sw(cfg.awake, 'awake', '', 'Scherm aan houden')}</div>` : ''}${restSettings(fld)}</section>
 <section class="card"><div><h2>Home Assistant</h2><p class="mu">${esc(url)}, ${online ? 'verbonden' : 'geen verbinding'}</p></div>${fld('Adres buitenshuis (optioneel)', `<input id="c-url2" data-c="url2" value="${esc(away)}" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Bijvoorbeeld je Tailscale-adres">`)}${drops.length ? `<div><b style="font-weight:500">Laatste onderbrekingen</b>${drops.slice(0, 5).map((q) => `<p class="mu">${esc(new Date(q.t).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}${q.d ? ', ' + Math.max(1, Math.round(q.d / 1000)) + ' sec' : ''}. ${esc(q.why)}</p>`).join('')}</div>` : ''}<button class="pill" ${act('logout')}>${ui.confirmLogout ? 'Tik nog een keer om uit te loggen' : 'Log uit'}</button></section></div>
-<div class="col">${ready ? `<section class="card"><h2>Apparaten</h2>${fld('Televisie', opt('tv', pl, cfg.tv ? '' : t))}${fld('Xbox', opt('xbox', pl, cfg.xbox ? '' : getXbox()))}${getXbox() ? xboxInfo() : ''}${fld('Spotify', opt('spotify', pl, cfg.spotify ? '' : getSpot()))}${fld('Verwarming op het beginscherm', opt('climate', ids('climate'), cfg.climate ? '' : getClimate()))}${fld('Koffieapparaat', opt('coffee', [], ''))}${ids('vacuum').length > 1 ? fld('Robotstofzuiger', opt('vacuum', ids('vacuum'), cfg.vacuum ? '' : getVac())) : ''}${fld('Weer', opt('weather', ids('weather'), cfg.weather ? '' : getWeather()))}${moreDevices(fld)}</section>
+<div class="col">${ready ? `<section class="card"><h2>Apparaten</h2>${fld('Televisie', opt('tv', pl, cfg.tv ? '' : t))}${fld('Xbox', opt('xbox', pl, cfg.xbox ? '' : getXbox()))}${getXbox() ? xboxInfo() : ''}${musField(fld)}${maOn() ? '' : fld('Spotify', opt('spotify', pl, cfg.spotify ? '' : realSpot()))}${fld('Verwarming op het beginscherm', opt('climate', ids('climate'), cfg.climate ? '' : getClimate()))}${fld('Koffieapparaat', opt('coffee', [], ''))}${ids('vacuum').length > 1 ? fld('Robotstofzuiger', opt('vacuum', ids('vacuum'), cfg.vacuum ? '' : getVac())) : ''}${fld('Weer', opt('weather', ids('weather'), cfg.weather ? '' : getWeather()))}${moreDevices(fld)}</section>
 <section class="card"><div><h2>Slimme meter</h2><p class="mu">Laat op automatisch staan als de energiepagina klopt.</p></div>${fld('Vermogen nu', opt('power', sensors('power'), cfg.power ? '' : m.power))}${fld('Verbruik', opt('imp', kwh, cfg.imp.length ? '' : m.imp[0]))}${fld('Teruglevering', opt('exp', kwh, cfg.exp.length ? '' : m.exp[0]))}${fld('Gas', opt('gas', sensors('gas'), cfg.gas.length ? '' : m.gas[0]))}</section>` : ''}</div></div>`;
   },
   acts() {
@@ -602,7 +599,7 @@ ${t ? fld('Tv-ingang', sel(n, 'input', o('', 'Niet wisselen', a.input) + (n === 
 ${a.input === 'xbox' ? '<p class="mu">Zet HDMI-CEC aan op de Xbox en Anynet+ op de tv. De Xbox zet de tv dan zelf aan en kiest zijn eigen ingang.</p>' : /^key:/.test(a.input) ? '<p class="mu">Niet elke Samsung reageert op deze knoppen. Gebeurt er niets bij Test, kies dan een andere manier.</p>' : ''}
 ${a.input === 'reeks' ? fld('Knoppen, gescheiden door een komma', `<input id="a-${n}-keys" data-c="act" data-v="${n}|keys" value="${esc(a.keys)}" placeholder="SOURCE, RIGHT, RIGHT, ENTER" autocapitalize="characters" autocomplete="off" spellcheck="false">`) + '<p class="mu">Dit zijn de knoppen die je op de afstandsbediening zou gebruiken. Mogelijk zijn onder meer SOURCE, HOME, UP, DOWN, LEFT, RIGHT, ENTER en RETURN.</p>' : ''}
 ${t && a.input && a.input !== 'xbox' ? fld('Wachten nadat de tv aangaat', sel(n, 'wait', [2, 4, 6, 8, 12].map((q) => o(String(q), q + ' seconden', String(a.wait))).join(''))) + `<button class="pill" ${act('acttest', n)}>Test de ingang</button>` : ''}
-${getSpot() ? tog(n, 'pause', 'Spotify pauzeren', a.pause) : ''}${n === 'Film' && x ? tog(n, 'xoff', 'Xbox uitzetten', a.xoff) : ''}${n === 'Film' ? fld('Licht dimt mee met', sel(n, 'follow', o('', 'Niet meedimmen', a.follow || '') + players().filter((i) => i !== getSpot()).map((i) => o(i, name(i), a.follow)).join(''))) + '<p class="mu">Dimt na zonsondergang zodra de film speelt en gaat zacht aan bij pauze. Dit werkt met een Apple TV, Chromecast of Android TV. Een Samsung geeft meestal niet door of er iets speelt.</p>' : ''}</section>`; };
+${getSpot() ? tog(n, 'pause', 'Muziek pauzeren', a.pause) : ''}${n === 'Film' && x ? tog(n, 'xoff', 'Xbox uitzetten', a.xoff) : ''}${n === 'Film' ? fld('Licht dimt mee met', sel(n, 'follow', o('', 'Niet meedimmen', a.follow || '') + players().filter((i) => i !== getSpot()).map((i) => o(i, name(i), a.follow)).join(''))) + '<p class="mu">Dimt na zonsondergang zodra de film speelt en gaat zacht aan bij pauze. Dit werkt met een Apple TV, Chromecast of Android TV. Een Samsung geeft meestal niet door of er iets speelt.</p>' : ''}</section>`; };
     return back('meer', 'Instellingen') + head('Scènes instellen') + `<div class="grid ${x && t ? 'g2' : ''} top">${x ? card('Gamen') : ''}${t ? card('Film') : ''}${morningCard()}${nightCard()}${syncCard()}</div>`;
   },
   autos() {
