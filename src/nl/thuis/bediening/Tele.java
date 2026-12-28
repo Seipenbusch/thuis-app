@@ -68,7 +68,7 @@ final class Tele {
             l.add(new Runnable() { @Override public void run() {
                 try {
                     JSONObject j = new JSONObject(vraag("http://" + ip + POORT, "GET", 1200)[1]), d = j.optJSONObject("device");
-                    if (d != null && (d.optString("type").contains("Samsung") || d.has("modelName"))) uit.add(new JSONObject().put("ip", ip).put("naam", d.optString("name", "Samsung-tv")).put("mac", d.optString("wifiMac")));
+                    if (d != null && (d.optString("type").contains("Samsung") || d.has("modelName"))) uit.add(new JSONObject().put("ip", ip).put("naam", d.optString("name", "Samsung-tv")).put("mac", mac(d)));
                 } catch (Exception e) { /* hier staat geen tv */ }
             } });
         }
@@ -104,11 +104,45 @@ final class Tele {
         if (r[0].charAt(0) != '2') throw new IOException("De tv opent deze app niet");
     }
 
+    /** Het mac-adres klopt alleen als de tv op wifi zit; met een kabel geeft de tv het verkeerde. */
+    private static String mac(JSONObject d) { return d.optString("networkType").equals("wired") ? "" : d.optString("wifiMac"); }
+
+    /** Zet een slapende tv aan met een Wake-on-LAN-bericht aan het eigen netwerk. */
+    static int wek(String ip, String[] macs) throws IOException {
+        Set<InetAddress> naar = new java.util.LinkedHashSet<InetAddress>();
+        naar.add(InetAddress.getByAddress(new byte[] { -1, -1, -1, -1 }));
+        for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces()))
+            if (n.isUp() && !n.isLoopback() && !n.isPointToPoint())
+                for (java.net.InterfaceAddress a : n.getInterfaceAddresses()) if (a.getBroadcast() != null) naar.add(a.getBroadcast());
+        if (thuisnet(ip)) naar.add(InetAddress.getByName(ip));
+        int goed = 0;
+        java.net.DatagramSocket s = new java.net.DatagramSocket();
+        try {
+            s.setBroadcast(true);
+            for (String m : macs) {
+                if (!m.matches("([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}")) continue;
+                byte[] b = new byte[102];
+                for (int i = 0; i < 6; i++) b[i] = -1;
+                String[] d = m.split(":");
+                for (int i = 6; i < 102; i++) b[i] = (byte) Integer.parseInt(d[i % 6], 16);
+                for (InetAddress a : naar) for (int poort : new int[] { 9, 7 })
+                    try { s.send(new java.net.DatagramPacket(b, b.length, a, poort)); goed++; } catch (IOException e) { /* dit net doet niet mee */ }
+            }
+        } finally { s.close(); }
+        if (goed == 0) throw new IOException("Het bericht aan de tv is niet verstuurd. Zit dit toestel op je wifi?");
+        return goed;
+    }
+
     /** Eén ingang voor de webpagina. */
     static String doe(String wat, String ip, String ids) {
         try {
             if (wat.equals("zoek")) return new JSONObject().put("tvs", zoek()).toString();
+            if (wat.equals("wek")) return new JSONObject().put("ok", wek(ip, ids.split(","))).toString();
             if (!thuisnet(ip)) throw new IOException("Dit is geen adres in je eigen netwerk");
+            if (wat.equals("mac")) {
+                JSONObject d = new JSONObject(vraag("http://" + ip + POORT, "GET", 2500)[1]).optJSONObject("device");
+                return new JSONObject().put("mac", d == null ? "" : mac(d)).put("kabel", d != null && d.optString("networkType").equals("wired")).put("stand", d == null ? "" : d.optString("PowerState")).toString();
+            }
             if (wat.equals("apps")) return new JSONObject().put("apps", apps(ip, ids.split(","))).toString();
             if (wat.equals("open")) { open(ip, ids); return "{\"ok\":true}"; }
             throw new IOException("Onbekend");

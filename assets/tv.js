@@ -63,7 +63,7 @@ PAGES.tvapps = () => {
   const t = getTv(); if (!t) return back('media', 'Media') + head('Apps op je tv') + '<section class="card"><p class="mu">Koppel eerst je tv in Home Assistant.</p></section>';
   const have = tvApps(), all = [...new Set([...allApps(), ...KNOWN.map(([n]) => n).filter((n) => !allApps().some((q) => sameApp(q, n)))])], out = all.filter((n) => !have.includes(n)).sort((a, b) => a.localeCompare(b, 'nl'));
   return back('media', 'Media') + head('Apps op je tv') + `<section class="card"><div><h2>Uit je tv halen</h2><p class="mu">Zet de tv aan en gebruik dezelfde wifi. De app vraagt je tv dan zelf wat erop staat.</p></div><button class="pill main" ${act('tvscan')} ${ui.tvscan ? 'disabled' : ''}>${ui.tvscan ? 'Bezig met zoeken, even geduld' : boxApps().length ? 'Zoek opnieuw' : 'Haal mijn apps op'}</button>${ui.tvs ? `<div class="field">Welke tv is het?<div class="wrap">${ui.tvs.map((q) => `<button class="pill" ${act('tvscan', q.ip)}>${esc(q.naam)}, ${esc(q.ip)}</button>`).join('')}</div></div>` : ''}</section>`
-    + `<section class="card"><div><h2>Deze apps zie je</h2><p class="mu">Tik op een app om hem te verbergen. Je meest gebruikte apps staan vooraan.</p></div>${have.length ? `<div class="wrap">${have.map((n) => pill(n, true, 'tvapp', n)).join('')}</div>` : '<p class="mu">Nog geen apps</p>'}</section>`
+    + wakeCard() + `<section class="card"><div><h2>Deze apps zie je</h2><p class="mu">Tik op een app om hem te verbergen. Je meest gebruikte apps staan vooraan.</p></div>${have.length ? `<div class="wrap">${have.map((n) => pill(n, true, 'tvapp', n)).join('')}</div>` : '<p class="mu">Nog geen apps</p>'}</section>`
     + `<section class="card"><div><h2>Zelf toevoegen</h2><p class="mu">Staat er een app op je tv die niet is gevonden? Tik hem aan.</p></div><div class="wrap">${out.map((n) => pill(n, false, 'tvapp', n)).join('')}</div><form class="col" data-f="tvapp" style="gap:10px"><label class="field">Andere app, naam<input id="ta-n" maxlength="24" autocomplete="off" placeholder="Bijvoorbeeld F1 TV"></label><label class="field">App-nummer, of de link van samsung.com<input id="ta-i" maxlength="300" autocomplete="off" placeholder="…samsung-tv-apps-detail/?appId=3202…"></label><button class="pill" type="submit">Voeg toe</button></form></section>`;
 };
 const saveBox = (l) => setCfg('tvbox', { ...box(), l });
@@ -80,12 +80,12 @@ document.addEventListener('submit', (e) => {
 /* ---------- Spotify: laatst afgespeeld ---------- */
 let recT = 0, recKey = null, recWait = 0;
 async function loadRecent() {
-  const s = getSpot(); if (sp && online) { recT = Date.now(); try { ui.recent = await spRecent(); save('recent', ui.recent); return render(); } catch { /* dan via Home Assistant */ } } if (!s || !live(s) || !can(s, 131072)) return; recT = Date.now();
+  const s = realSpot(); if (sp && online) { recT = Date.now(); try { ui.recent = await spRecent(); save('recent', ui.recent); return render(); } catch { /* dan via Home Assistant */ } } if (!s || !live(s) || !can(s, 131072)) return; recT = Date.now();
   try { const l = await browse(s, (c) => /recently_played/.test(c.media_content_type + c.media_content_id), 50), seen = new Set(); ui.recent = l.filter((g) => !seen.has(g.media_content_id) && seen.add(g.media_content_id)).slice(0, 24); save('recent', ui.recent); render(); } catch { recT = Date.now() - 240000; }
 }
 /* Spotify zet een nummer pas in de geschiedenis als het even heeft gespeeld of klaar is. */
 function followSpot() {
-  const s = getSpot(); if (!online || !s) return; if (Date.now() - recT > 300000) loadRecent();
+  const s = realSpot(); if (!online || !s) return; if (Date.now() - recT > 300000) loadRecent();
   const a = at(s), k = (a.media_content_id || '') + (a.media_title || ''); if (recKey !== null && k !== recKey) { clearTimeout(recWait); recWait = setTimeout(loadRecent, 8000); } recKey = k;
   if (S[s].state === 'playing' && a.media_playlist) { const u = load('listuse', {}); if (Date.now() - (u[a.media_playlist] || 0) > 60000) { u[a.media_playlist] = Date.now(); save('listuse', u); } }
 }

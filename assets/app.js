@@ -124,6 +124,7 @@ const NEED = { turn_on: 128, turn_off: 256, volume_set: 4, volume_mute: 8, volum
 const can = (i, bit) => !!(at(i).supported_features & bit);
 async function svc(domain, service, ids, data) {
   if (!ids || !ids.length) return;
+  if (domain === 'media_player' && service === 'turn_on' && ids === getTv()) return wakeTv(ids);
   if (domain === 'media_player' && NEED[service]) {
     const l = [].concat(ids), ok = l.filter((i) => can(i, NEED[service])); if (!ok.length) return toast(cannot(l[0], service)); ids = ok;
   }
@@ -132,7 +133,7 @@ async function svc(domain, service, ids, data) {
 }
 
 /* ---------- instellingen delen tussen tablet en telefoon ---------- */
-const SHARED = ['tv', 'xbox', 'spotify', 'climate', 'coffee', 'weather', 'power', 'imp', 'exp', 'gas', 'scenes', 'repo', 'act', 'cal', 'bell', 'cam', 'tflash', 'list', 'looks', 'vacuum', 'tvbox', 'tvhide', 'spotid', 'brews', 'kfav'];
+const SHARED = ['tv', 'xbox', 'spotify', 'climate', 'coffee', 'weather', 'power', 'imp', 'exp', 'gas', 'scenes', 'repo', 'act', 'cal', 'bell', 'cam', 'tflash', 'list', 'looks', 'vacuum', 'tvbox', 'tvhide', 'spotid', 'brews', 'kfav', 'tvmac'];
 async function syncCfg() {
   try {
     const r = await call('frontend/get_user_data', { key: 'thuis_app' }); const v = r && r.value;
@@ -159,7 +160,10 @@ const pick = (k, list, test) => (cfg[k] === '-' ? '' : S[cfg[k]] ? cfg[k] : list
 const players = () => ids('media_player');
 const getTv = () => { const l = players(); return pick('tv', l, (i) => plat(i) === 'samsungtv') || (cfg.tv === '-' ? '' : l.find((i) => at(i).device_class === 'tv') || ''); };
 const getXbox = () => pick('xbox', players(), (i) => plat(i) === 'xbox');
-const getSpot = () => pick('spotify', players(), (i) => /^spotify/.test(plat(i)));
+const realSpot = () => pick('spotify', players(), (i) => /^spotify/.test(plat(i)));
+const maList = () => players().filter((i) => plat(i) === 'music_assistant');
+/* Waar de muziek speelt: Spotify zelf, of een speaker via Music Assistant. */
+const getSpot = () => { const m = maList(); return m.includes(cfg.spk) ? cfg.spk : realSpot() || m[0] || ''; };
 const getClimate = () => pick('climate', ids('climate'), () => true);
 /* Wat speelt er op de Xbox? De console herkent niet elke game, het Xbox-profiel weet het dan vaak wel. */
 const noGame = (t) => !t || /^(home|xbox home|xbox|start|startscherm|dashboard|online|offline|unknown|unavailable|none)$/i.test(String(t).trim());
@@ -208,7 +212,8 @@ const cannot = (i, s) => (!live(i) ? name(i) + ' is niet bereikbaar' : i === get
 const spotReady = (s) => can(s, 16384);
 /* Zorgt dat er een speaker actief is. Geeft false als dat niet lukt. */
 async function spotWake(speaker) {
-  const s = getSpot(); if (!s || !live(s)) { toast('Spotify is niet bereikbaar'); return false; }
+  const s = getSpot(); if (!s || !live(s)) { toast((isMa(s) ? name(s) : 'Spotify') + ' is niet bereikbaar'); return false; }
+  if (isMa(s)) return true;
   if (!at(s).supported_features) { toast(cannot(s)); return false; }
   const l = at(s).source_list || [], last = load('speaker', ''), to = speaker && l.includes(speaker) ? speaker : spotReady(s) ? '' : l.includes(last) ? last : l.length === 1 ? l[0] : '';
   if (!to) { if (spotReady(s)) { if (speaker) toast(speaker + ' is nu niet beschikbaar'); return true; } toast(l.length ? 'Kies eerst een speaker bij Media, Muziek' : 'Geen speaker gevonden. Open Spotify op je telefoon of speaker en tik op Zoek speakers.'); return false; }
@@ -220,7 +225,7 @@ async function spotWake(speaker) {
 }
 async function spot(service, data) { const s = getSpot(); if (service === 'media_pause' ? spotReady(s) : await spotWake()) return svc('media_player', service, s, data); }
 async function spotOn(source) { if (await spotWake(source) && S[getSpot()].state !== 'playing') svc('media_player', 'media_play', getSpot()); }
-async function findSpeakers() { ui.seek = true; render(); try { await call('call_service', { domain: 'homeassistant', service: 'reload_config_entry', service_data: {}, target: { entity_id: getSpot() } }); await nap(3500); } catch (e) { toast('Zoeken lukt niet. ' + e.message); } ui.seek = false; exT.s = 0; render(); }
+async function findSpeakers() { ui.seek = true; render(); try { await call('call_service', { domain: 'homeassistant', service: 'reload_config_entry', service_data: {}, target: { entity_id: realSpot() } }); await nap(3500); } catch (e) { toast('Zoeken lukt niet. ' + e.message); } ui.seek = false; exT.s = 0; render(); }
 
 /* ---------- licht ---------- */
 const COL = [['Warm', '#ffc861', 2200], ['Zacht wit', '#ffe7b0', 2700], ['Daglicht', '#cfe3ff', 5500], ['Roze', '#ff9db3', [255, 70, 120]], ['Paars', '#c3a6ff', [150, 80, 255]], ['Blauw', '#7db0ff', [40, 110, 255]]];
@@ -440,7 +445,7 @@ async function browse(i, find, max = 24) {
 }
 let exT = {};
 async function extras() {
-  const x = getXbox(), s = getSpot(), old = (k) => Date.now() - (exT[k] || 0) > 600000;
+  const x = getXbox(), s = realSpot(), old = (k) => Date.now() - (exT[k] || 0) > 600000;
   if (x && playerOn(x) && old('x')) { exT.x = Date.now(); browse(x, (c) => /^game/i.test(c.media_content_id || '')).then((l) => { ui.games = l; render(); }, () => { exT.x = 0; }); }
   if (s && live(s) && can(s, 131072) && old('s')) { exT.s = Date.now(); browse(s, (c) => /current_user_playlists/.test(c.media_content_type + c.media_content_id)).then((l) => { ui.lists = l; save('lists', l); render(); }, () => { exT.s = Date.now() - 540000; }); }
 }
@@ -506,8 +511,8 @@ const mmss = (v) => Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padSta
 function musicFull(s) {
   const [t, r] = song(s), a = at(s), len = a.media_duration; let pos = a.media_position || 0;
   if (S[s].state === 'playing' && a.media_position_updated_at) pos += (Date.now() - new Date(a.media_position_updated_at)) / 1000;
-  pos = Math.max(0, Math.min(pos, len || 0)); const src = a.source_list || [];
-  return `<section class="card" style="justify-content:space-between"><div class="now">${cover(s, 112)}<div><p class="mu">Spotify</p><h2 style="font-size:21px;line-height:1.2">${esc(t)}</h2><p class="mu">${esc(r)}</p></div></div>${len ? `<div><div class="bar"><i style="width:${(100 * pos) / len}%"></i></div><div class="sb mu" style="margin-top:6px;font-size:13px"><span>${mmss(pos)}</span><span>${mmss(len)}</span></div></div>` : ''}${ctr(s)}${!spotReady(s) && live(s) ? `<p class="mu">${src.length ? 'Kies waar je wilt luisteren.' : 'Open Spotify op je telefoon of speaker en tik dan op Zoek speakers.'}</p>` : ''}${src.length ? `<div class="fill">${src.slice(0, 6).map((n) => pill(n, n === a.source, 'src', s + '|' + n)).join('')}</div>` : ''}${!spotReady(s) && live(s) ? `<button class="pill" ${act('seek')} ${ui.seek ? 'disabled' : ''}>${ui.seek ? 'Bezig met zoeken' : 'Zoek speakers'}</button>` : ''}</section>`;
+  pos = Math.max(0, Math.min(pos, len || 0));
+  return `<section class="card" style="justify-content:space-between"><div class="now">${cover(s, 112)}<div><p class="mu">${esc(isMa(s) ? name(s) : 'Spotify')}</p><h2 style="font-size:21px;line-height:1.2">${esc(t)}</h2><p class="mu">${esc(r)}</p></div></div>${len ? `<div><div class="bar"><i style="width:${(100 * pos) / len}%"></i></div><div class="sb mu" style="margin-top:6px;font-size:13px"><span>${mmss(pos)}</span><span>${mmss(len)}</span></div></div>` : ''}${ctr(s)}${speakers(s)}</section>`;
 }
 const canStep = (t) => at(t).supported_features & (1024 | 4);
 function volStep(t, d) { const f = at(t).supported_features, v = at(t).volume_level; if (f & 1024) svc('media_player', d > 0 ? 'volume_up' : 'volume_down', t); else if (v != null) svc('media_player', 'volume_set', t, { volume_level: Math.max(0, Math.min(1, v + d * 0.02)) }); }
@@ -675,7 +680,7 @@ const ACT = {
   seek: findSpeakers,
   src(v) { const [i, s] = split(v); i === getSpot() ? spotOn(s) : svc('media_player', 'select_source', i, { source: s }); },
   mute(v) { svc('media_player', 'volume_mute', v, { is_volume_muted: !at(v).is_volume_muted }); },
-  async start(v) { const [i, t, c] = JSON.parse(v); if (i === getSpot() && !(await spotWake())) return; svc('media_player', 'play_media', i, { media_content_type: t, media_content_id: c }); },
+  async start(v) { const [i, t, c] = JSON.parse(v); if (isMa(i)) return playMa(i, t, c); if (i === getSpot() && !(await spotWake())) return; svc('media_player', 'play_media', i, { media_content_type: t, media_content_id: c }); },
   scene(v) { svc('scene', 'turn_on', v); },
   run(v) { RUN[v](); }, saved(v) { const s = cfg.scenes.find((x) => x.n === v); if (s) runSaved(s); },
   newscene: saveScene,

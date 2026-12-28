@@ -10,7 +10,7 @@ ACT.mmeer = (k) => { ui['all_' + k] = !ui['all_' + k]; render(); };
 ACT.tvopen = () => { ui.tvopen = !ui.tvopen; render(); };
 const MTAB = {
   film() {
-    const t = getTv(); return (t ? `<div class="row" data-k="af">${pill('Tv kijken', playerOn(t), 'activity', 'Film')}${plexHas() ? pill('Tv-apps', ui.tvopen, 'tvopen') : ''}</div>${tvCard(t, ui.tvopen || !tvApps().length || !plexHas() ? (wide() ? 12 : 8) : 0, true)}` : '') + (plexHas() ? '<h2 style="font-size:22px;margin-top:6px">Plex</h2>' + plexPage() : '');
+    const t = getTv(); return (t ? `<div class="row" data-k="af">${pill('Tv kijken', playerOn(t), 'activity', 'Film')}${plexHas() ? pill('Tv-apps', ui.tvopen, 'tvopen') : ''}</div>${tvCard(t, ui.tvopen || !tvApps().length || !plexHas() ? (wide() ? 12 : 8) : 0, true)}${wakeHelp()}` : '') + (plexHas() ? '<h2 style="font-size:22px;margin-top:6px">Plex</h2>' + plexPage() : '');
   },
   muziek() {
     const s = getSpot(), rec = ui.recent || [], l = myLists(); return `<div class="row" data-k="am">${pill('Muziek', S[s].state === 'playing', 'activity', 'Muziek')}${lights().some(canColor) ? pill('Lampen kleuren mee', cfg.sync.on, 'sync') : ''}${sleepPill()}</div>` + musicFull(s) + spotSearch()
