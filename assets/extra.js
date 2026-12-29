@@ -169,8 +169,9 @@ function moreDevices(fld) {
 }
 
 /* ---------- rustscherm ---------- */
-let touched = Date.now(), resting = false, shift = 0;
+let touched = Date.now(), resting = false, shift = 0, restT = 0, restH = '';
 const restMin = () => (cfg.rest == null ? (Math.min(innerWidth, innerHeight) >= 600 ? 5 : 0) : cfg.rest);
+const restNa = () => (zn ? Math.min(1, restMin()) : restMin());
 function restSettings(fld) { const m = restMin(); return fld('Rustscherm met klok', `<select id="c-rest" data-c="cfg" data-v="rest">${[[0, 'Niet gebruiken'], [1, 'Na 1 minuut'], [2, 'Na 2 minuten'], [5, 'Na 5 minuten'], [10, 'Na 10 minuten'], [30, 'Na 30 minuten']].map(([v, l]) => `<option value="${v}" ${m === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`) + `<div class="sb"><b style="font-weight:500">Rustscherm ’s nachts extra donker</b>${sw(cfg.nightdim, 'nightdim', '', 'Rustscherm ’s nachts extra donker')}</div>${N && N.cam ? fld('Donker tot er iemand is', `<select id="c-sense" data-c="cfg" data-v="sense">${[['', 'Uit'], ['dicht', 'Aan bij iemand dichtbij'], ['kamer', 'Aan bij beweging in de kamer']].map(([v, l]) => `<option value="${v}" ${(cfg.sense || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`) + `<p class="mu">${ui.camfout === 'nee' && cfg.sense ? 'De app mag de camera niet gebruiken. Sta dit toe bij de instellingen van je toestel, Apps, Thuis, Machtigingen.' : ui.camfout === 'fout' && cfg.sense ? 'De camera werkt nu niet. Het rustscherm blijft daarom zichtbaar.' : 'Het rustscherm wordt zwart als er een halve minuut niets beweegt. De voorcamera kijkt alleen tijdens het rustscherm. Beelden worden niet bewaard of verstuurd.'}</p>` : ''}${restExtra(fld)}<button class="pill" ${act('restnow')}>Bekijk het rustscherm</button>${restMin() && N && !cfg.awake ? '<p class="mu">Zet ook Scherm aan houden aan, anders gaat het scherm vanzelf uit.</p>' : ''}`; }
 ACT.nightdim = () => { setCfg('nightdim', !cfg.nightdim); render(); };
 ACT.restnow = () => setTimeout(restOn, 300);
@@ -180,20 +181,20 @@ function restDraw() {
   const d = n.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }), e = $('#rust');
   e.className = night ? 'nacht' : ''; const h = document.createElement('div'); h.id = 'rust';
   h.className = e.className; h.innerHTML = `${m ? img(m[0]) : ''}<div class="rc" style="transform:translate(${Math.round(18 * Math.sin(shift))}px,${Math.round(14 * Math.cos(shift * 1.3))}px)"><div><time>${clock(n)}</time><p style="margin-top:14px">${esc(d[0].toUpperCase() + d.slice(1))}</p>${w && live(w) ? `<div class="rw">${wxIcon(window.nightIcon(S[w].state, n), 40)}<span>${deg(at(w).temperature)} ${esc(wxText(S[w].state).toLowerCase())}</span></div>` : ''}${restNext(n)}${restPrice()}${timers.map((t) => `<p style="margin-top:10px">Timer <span data-end="${t.id}">${left(t)}</span></p>`).join('')}${m && ag ? `<p style="margin-top:10px">${esc(m[1])}${m[2] ? ', ' + esc(m[2]) : ''}</p>` : ''}</div>${ag}${m && !ag ? `<div class="rm">${img(m[0])}<b>${esc(m[1])}</b><span>${esc(m[2])}</span></div>` : ''}</div>`;
-  morph(e, h); if (N && N.bright) N.bright(night ? 0.02 : -1);
+  if (h.outerHTML !== restH) { restH = h.outerHTML; morph(e, h); } if (N && N.bright) N.bright(night ? 0.02 : zn ? 0.15 : -1);
 }
 window.nightIcon = (c, t) => night(c, t);
 /* Zwart tot de camera beweging ziet. Vlak na een wissel telt beweging niet, want het scherm verlicht dan zelf de kamer. */
 let asleep = false, nearT = 0, swapT = 0;
 function sleepy(on) { if (asleep === on) return; asleep = on; swapT = Date.now(); $('#rust').classList.toggle('slaap', on); if (on) { if (N.bright) N.bright(0); } else if (resting) restDraw(); }
-const senseOn = () => N && N.cam && cfg.sense && !ui.camfout;
+const senseOn = () => N && N.cam && cfg.sense && !ui.camfout && !zn;
 window.onNear = () => { if (Date.now() - swapT < 2500) return; nearT = Date.now(); if (resting) sleepy(false); };
 window.onCam = (s) => { ui.camfout = s === 'ok' ? '' : s; if (ui.camfout) { sleepy(false); if (N.cam) N.cam(0); } render(); };
-function restOn() { if (resting || !tok || !ready || ui.sheet) return; resting = true; $('#rust').hidden = false; document.documentElement.classList.add('rust'); if (N) { N.bars(true); if (N.tint) N.tint('#000000', '#000000'); } nearT = swapT = Date.now(); restDraw(); if (N && N.cam && cfg.sense && ui.camfout !== 'nee') { ui.camfout = ''; N.cam(cfg.sense === 'dicht' ? 1 : 2); } }
-function restOff() { touched = Date.now(); if (!resting) return; resting = false; $('#rust').hidden = true; sleepy(false); if (N && N.cam) N.cam(0); if (N) { if (N.bright) N.bright(-1); } bgKey = ''; applyLook(); }
+function restOn() { if (resting || !tok || !ready || ui.sheet) return; resting = true; restT = Date.now(); restH = ''; $('#rust').hidden = false; document.documentElement.classList.add('rust'); if (N) { N.bars(true); if (N.tint) N.tint('#000000', '#000000'); } nearT = swapT = Date.now(); restDraw(); if (N && N.cam && cfg.sense && ui.camfout !== 'nee' && !zn) { ui.camfout = ''; N.cam(cfg.sense === 'dicht' ? 1 : 2); } }
+function restOff() { touched = Date.now(); if (!resting) return; resting = false; $('#rust').hidden = true; sleepy(false); if (N && N.cam) N.cam(0); if (N) { if (N.bright) N.bright(-1); } bgKey = ''; render(); }
 for (const n of ['pointerdown', 'keydown', 'input']) document.addEventListener(n, () => { touched = Date.now(); }, true);
 $('#rust').addEventListener('click', (e) => { e.stopPropagation(); restOff(); });
-setInterval(() => { shift += 0.02; const m = restMin(); if (resting) { if (senseOn() && !asleep && Date.now() - nearT > 30000) sleepy(true); if (!asleep) restDraw(); } else if (m && !document.hidden && Date.now() - touched > m * 60000 && !/^(INPUT|SELECT)$/.test((document.activeElement || {}).nodeName)) restOn(); }, 2000);
+setInterval(() => { shift = Math.floor(Date.now() / 60000) * 0.6; const m = restNa(); if (resting) { if (senseOn() && !asleep && Date.now() - nearT > 30000) sleepy(true); if (!asleep) restDraw(); } else if (m && !document.hidden && Date.now() - touched > m * 60000 && !/^(INPUT|SELECT)$/.test((document.activeElement || {}).nodeName)) restOn(); }, 2000);
 
 /* ---------- opdrachten typen of inspreken ---------- */
 const NUM = { een: 1, twee: 2, drie: 3, vier: 4, vijf: 5, zes: 6, zeven: 7, acht: 8, negen: 9, tien: 10, twaalf: 12, vijftien: 15, kwartier: 15, twintig: 20, vijfentwintig: 25, dertig: 30, veertig: 40, vijfenveertig: 45, vijftig: 50, zestig: 60, zeventig: 70, tachtig: 80, negentig: 90, honderd: 100 };

@@ -116,7 +116,7 @@ async function registries() {
 }
 let regT = null;
 function event(ev) {
-  if (ev.event_type === 'state_changed') { const { entity_id: i, new_state: n, old_state: o } = ev.data; watchBell(i, n, o); if (n) S[i] = n; else delete S[i]; soon(); }
+  if (ev.event_type === 'state_changed') { const { entity_id: i, new_state: n, old_state: o } = ev.data; watchBell(i, n, o); if (n) S[i] = n; else delete S[i]; if (n && o && n.state === o.state && JSON.stringify(n.attributes) === JSON.stringify(o.attributes)) return; /* alleen opnieuw gemeld */ soon(); }
   else if (/_registry_updated$/.test(ev.event_type)) { clearTimeout(regT); regT = setTimeout(() => registries().then(render, () => {}), 800); }
 }
 /* Wat een speler nu kan verschilt per moment: Spotify zonder actieve speaker kan bijvoorbeeld alleen een speaker kiezen. */
@@ -468,7 +468,7 @@ window.onUpdate = (r) => { // {code,name,apk,notes} of {error}
 };
 
 /* ---------- beeld ---------- */
-const P = { koffie: 'M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 11h2a2 2 0 0 1 0 5h-2M8 3v3M12 3v3', thuis: 'M4 11l8-7 8 7v9H4zM10 20v-6h4v6', kamers: 'M8 3h8l3 9H5zM12 12v8M8 20h8', media: 'M3 5h18v12H3zM8 21h8M10 8.5v5l4.5-2.500z', energie: 'M13 3L5 14h6l-1 7 8-11h-6z', meer: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5' };
+const P = { apps: 'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z', koffie: 'M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 11h2a2 2 0 0 1 0 5h-2M8 3v3M12 3v3', thuis: 'M4 11l8-7 8 7v9H4zM10 20v-6h4v6', kamers: 'M8 3h8l3 9H5zM12 12v8M8 20h8', media: 'M3 5h18v12H3zM8 21h8M10 8.5v5l4.5-2.500z', energie: 'M13 3L5 14h6l-1 7 8-11h-6z', meer: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5' };
 const svg = (d, s = 24) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${d}"/></svg>`;
 const solid = (d) => `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="${d}"/></svg>`;
 const act = (a, v = '') => `data-a="${esc(a)}" data-v="${esc(v)}"`;
@@ -587,7 +587,7 @@ ${d.length ? `<section class="card" style="gap:0"><h2 style="margin-bottom:8px">
     return head('Instellingen') + `<div class="grid g2 top"><div class="col">
 ${ready ? `<section class="card" style="gap:0;padding-block:8px"><button class="link" ${act('tab', 'autos')}><span><b>Automatiseringen</b><span class="mu">Lampen op tijd, bij zonsondergang of beweging</span></span>${svg('M9 5l7 7-7 7', 20)}</button><button class="link" ${act('tab', 'acts')}><span><b>Scènes instellen</b><span class="mu">Goedemorgen, Welterusten, Film en Gamen</span></span>${svg('M9 5l7 7-7 7', 20)}</button><button class="link" ${act('tab', 'tvdag')}><span><b>Overzicht op tv</b><span class="mu">Je dag in een kort filmpje, met stem</span></span>${svg('M9 5l7 7-7 7', 20)}</button><button class="link" ${act('tab', 'thema')}><span><b>Thema</b><span class="mu">Kleuren, achtergrond, glas en menu</span></span>${svg('M9 5l7 7-7 7', 20)}</button><button class="link" ${act('grid')}><span><b>Thuisscherm indelen</b><span class="mu">Tegels slepen, schalen en toevoegen</span></span>${svg('M9 5l7 7-7 7', 20)}</button>${N && N.widget ? `<button class="link" ${act('tab', 'widget')}><span><b>Widget</b><span class="mu">Knoppen op het beginscherm van je telefoon</span></span>${svg('M9 5l7 7-7 7', 20)}</button>` : ''}</section>` : ''}
 <section class="card"><div><h2>Updates</h2><p class="mu">${v ? 'Versie ' + esc(v.name) : 'Alleen in de Android-app'}${ui.checked ? '. ' + esc(ui.checked) : ''}</p></div>${ui.update && ui.update.notes ? `<p style="font-size:15px;white-space:pre-line">${esc(ui.update.notes)}</p>` : ''}<div style="display:flex;gap:8px;flex-wrap:wrap">${ui.update ? `<button class="pill main" ${act('install')} ${ui.updating ? 'disabled' : ''}>${ui.updating ? 'Bezig met downloaden' : 'Bijwerken'}</button>` : ''}<button class="pill" ${act('check')}>Zoek naar update</button></div>${fld('Andere GitHub-repo voor updates (optioneel)', `<input id="c-repo" data-c="cfg" data-v="repo" value="${esc(cfg.repo)}" placeholder="${REPO}" autocapitalize="off" autocomplete="off" spellcheck="false">`)}<p class="mu">De app zoekt zelf naar updates op GitHub en in de map www/thuis van je Home Assistant.</p></section>
-<section class="card"><h2>Scherm</h2>${N ? `<div class="sb"><div><b style="font-weight:500">Scherm aan houden</b><p class="mu">Handig voor een vaste tablet</p></div>${sw(cfg.awake, 'awake', '', 'Scherm aan houden')}</div>` : ''}${restSettings(fld)}</section>
+<section class="card"><h2>Scherm</h2>${N ? `<div class="sb"><div><b style="font-weight:500">Scherm aan houden</b><p class="mu">Handig voor een vaste tablet</p></div>${sw(cfg.awake, 'awake', '', 'Scherm aan houden')}</div>` : ''}${restSettings(fld)}</section>${startKaart()}${accuKaart(fld)}
 <section class="card"><div><h2>Home Assistant</h2><p class="mu">${esc(url)}, ${online ? 'verbonden' : 'geen verbinding'}</p></div>${fld('Adres buitenshuis (optioneel)', `<input id="c-url2" data-c="url2" value="${esc(away)}" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Bijvoorbeeld je Tailscale-adres">`)}${drops.length ? `<div><b style="font-weight:500">Laatste onderbrekingen</b>${drops.slice(0, 5).map((q) => `<p class="mu">${esc(new Date(q.t).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}${q.d ? ', ' + Math.max(1, Math.round(q.d / 1000)) + ' sec' : ''}. ${esc(q.why)}</p>`).join('')}</div>` : ''}<button class="pill" ${act('logout')}>${ui.confirmLogout ? 'Tik nog een keer om uit te loggen' : 'Log uit'}</button></section></div>
 <div class="col">${ready ? `<section class="card"><h2>Apparaten</h2>${fld('Televisie', opt('tv', pl, cfg.tv ? '' : t))}${fld('Xbox', opt('xbox', pl, cfg.xbox ? '' : getXbox()))}${getXbox() ? xboxInfo() : ''}${musField(fld)}${maOn() ? '' : fld('Spotify', opt('spotify', pl, cfg.spotify ? '' : realSpot()))}${fld('Verwarming op het beginscherm', opt('climate', ids('climate'), cfg.climate ? '' : getClimate()))}${fld('Koffieapparaat', opt('coffee', [], ''))}${ids('vacuum').length > 1 ? fld('Robotstofzuiger', opt('vacuum', ids('vacuum'), cfg.vacuum ? '' : getVac())) : ''}${fld('Weer', opt('weather', ids('weather'), cfg.weather ? '' : getWeather()))}${moreDevices(fld)}</section>
 <section class="card"><div><h2>Slimme meter</h2><p class="mu">Laat op automatisch staan als de energiepagina klopt.</p></div>${fld('Vermogen nu', opt('power', sensors('power'), cfg.power ? '' : m.power))}${fld('Verbruik', opt('imp', kwh, cfg.imp.length ? '' : m.imp[0]))}${fld('Teruglevering', opt('exp', kwh, cfg.exp.length ? '' : m.exp[0]))}${fld('Gas', opt('gas', sensors('gas'), cfg.gas.length ? '' : m.gas[0]))}</section>` : ''}</div></div>`;
@@ -632,13 +632,13 @@ ${['morgen', 'melding'].includes(m.doe) ? '' : fld(m.doe === 'uit' ? 'Langzaam d
   }
 };
 const back = (t, l) => `<button class="back" ${act('tab', t)}>${svg('M15 5l-7 7 7 7', 20)}${l}</button>`;
-const TABS = [['thuis', 'Thuis'], ['kamers', 'Kamers'], ['media', 'Media'], ['koffie', 'Koffie'], ['energie', 'Energie'], ['meer', 'Meer']];
+const TABS = [['thuis', 'Thuis'], ['kamers', 'Kamers'], ['media', 'Media'], ['koffie', 'Koffie'], ['energie', 'Energie'], ['apps', 'Apps'], ['meer', 'Meer']];
 function view() {
   if (!tok) return `<div class="login"><form id="login"><div><h1 style="margin-bottom:8px">Thuis</h1><p class="mu">Vul het adres van je Home Assistant in. Daarna log je in op je eigen server.</p></div>${problem ? `<div class="banner soft">${esc(problem)}</div>` : ''}<label class="field">Adres<input id="adres" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="192.168.1.10:8123" value="${esc(home)}"></label><button class="pill main" type="submit">Verder naar inloggen</button></form></div>`;
   const now = new Date(), d = now.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
-  const nav = `<nav aria-label="Menu"><div class="clock"><strong>${now.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</strong><span>${esc(d[0].toUpperCase() + d.slice(1))}</span></div>${TABS.filter(([k]) => k !== 'koffie' || !ready || coffee()).map(([k, t]) => `<button ${k === (['thuis', 'media'].includes(UP[ui.tab]) ? UP[ui.tab] : UP[ui.tab] ? 'meer' : ui.tab) ? 'aria-current="page"' : ''} ${act('tab', k)}>${svg(P[k])}${t === 'Meer' && wide() ? 'Instellingen' : t}</button>`).join('')}</nav>`;
+  const nav = `<nav aria-label="Menu"><div class="clock"><strong>${now.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</strong><span>${esc(d[0].toUpperCase() + d.slice(1))}</span></div>${TABS.filter(([k]) => (k !== 'koffie' || !ready || coffee()) && (k !== 'apps' || (cfg.start && magStart()))).map(([k, t]) => `<button ${k === (['thuis', 'media'].includes(UP[ui.tab]) ? UP[ui.tab] : UP[ui.tab] ? 'meer' : ui.tab) ? 'aria-current="page"' : ''} ${act('tab', k)}>${svg(P[k])}${t === 'Meer' && wide() ? 'Instellingen' : t}</button>`).join('')}</nav>`;
   const bar = (!online && (!ready || offline()) ? `<div class="banner soft"><span>${esc(offline() && problem ? problem : 'Verbinden met Home Assistant')}</span>${offline() ? `<button class="pill" ${act('retry')}>Opnieuw</button>` : ''}</div>` : '') + (ui.update && ui.tab !== 'meer' ? `<div class="banner"><span>Versie ${esc(ui.update.name)} staat klaar</span><button class="pill" ${act('install')} ${ui.updating ? 'disabled' : ''}>${ui.updating ? 'Bezig' : 'Bijwerken'}</button></div>` : '');
-  return `<div class="shell">${nav}<main><div class="page" data-k="${ui.tab}">${bar}${ready || ui.tab === 'meer' ? notes() + PAGES[ui.tab]() : ''}</div></main></div>${sheet()}`;
+  return `<div class="shell">${nav}<main><div class="page" data-k="${ui.tab}">${bar}${ready || ['meer', 'apps'].includes(ui.tab) ? notes() + PAGES[ui.tab]() : ''}</div></main></div>${sheet()}`;
 }
 /* werkt alleen bij wat veranderd is, zodat scrollen en schuiven doorlopen */
 function morph(a, b) {
@@ -656,14 +656,17 @@ function morph(a, b) {
 }
 let themed = '';
 function render() {
-  if (ui.drag) return;
+  if (ui.drag || (resting && !$('#rust').hidden)) return; /* achter het rustscherm hoeft er niets getekend */
   applyLook();
   const n = document.createElement('div'); n.id = 'app';
   try { n.innerHTML = view(); } catch (e) { console.error(e); n.innerHTML = `<div class="login"><div class="card"><h2>Er ging iets mis</h2><p class="mu">${esc(e.message)}</p><button class="pill" ${act('tab', 'meer')}>Naar instellingen</button></div></div>`; }
   morph($('#app'), n); placeLamp(); gridFit();
 }
-let rt = null;
-function soon() { if (!rt) rt = setTimeout(() => { rt = null; render(); extras(); followArt(); followList(); followSpot(); followOut(); pushWidget(); if (online && ready && getWeather() !== followed) followWeather(); }, 80); }
+let rt = null, rtAt = 0, zn = false; /* zn: nu zuinig met de accu */
+/* Net aangeraakt: meteen bijwerken. Anders veranderingen verzamelen, want elke keer tekenen kost stroom. */
+function soon() {
+  const d = Date.now() - touched < 15000 ? 80 : resting ? 1000 : zn ? 1500 : 250, t = Date.now() + d; if (rt && rtAt <= t) return; clearTimeout(rt); rtAt = t; rt = setTimeout(() => { rt = null; render(); extras(); followArt(); followList(); followSpot(); followOut(); pushWidget(); if (online && ready && getWeather() !== followed) followWeather(); }, d);
+}
 let tt = null;
 function toast(m) { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 4000); }
 

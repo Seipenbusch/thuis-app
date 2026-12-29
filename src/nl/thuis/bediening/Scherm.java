@@ -61,6 +61,7 @@ public final class Scherm extends Activity {
     private volatile String terug = null;     // adres waar Home Assistant na inloggen heen gaat
     private volatile String aangeboden = null;
     private boolean donker = false, wakker = false, voor = false;
+    private boolean zuinig = false, uit = false, opslot = false; // op accu, scherm mag uit, boven het vergrendelscherm
     private WifiManager.WifiLock slot;
 
     @Override protected void onCreate(Bundle b) {
@@ -86,7 +87,7 @@ public final class Scherm extends Activity {
 
     private void open(String staart) { terug = null; eigen = true; web.loadUrl(APP + staart); }
 
-    @Override protected void onResume() { super.onResume(); web.onResume(); balken(); voor = true; wifi(wakker); kijken(); if (gewacht != null && eigen) { web.evaluateJavascript(gewacht, null); gewacht = null; } }
+    @Override protected void onResume() { super.onResume(); web.onResume(); balken(); voor = true; wifi(wakker && !zuinig); kijken(); if (gewacht != null && eigen) { web.evaluateJavascript(gewacht, null); gewacht = null; } }
     @Override protected void onPause() { web.onPause(); voor = false; kijken(); wifi(false); super.onPause(); }
     @Override protected void onDestroy() { if (oog != null) { oog.sluit(); oog = null; } web.destroy(); super.onDestroy(); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) balken(); }
@@ -94,7 +95,7 @@ public final class Scherm extends Activity {
     @Override public void onBackPressed() {
         if (!eigen) { open(""); return; }
         web.evaluateJavascript("window.onBack?onBack():false", new ValueCallback<String>() {
-            @Override public void onReceiveValue(String v) { if (!"true".equals(v)) moveTaskToBack(true); }
+            @Override public void onReceiveValue(String v) { if (!"true".equals(v) && !Apps.isStart(Scherm.this)) moveTaskToBack(true); }
         });
     }
 
@@ -106,7 +107,7 @@ public final class Scherm extends Activity {
         int v = donker ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10; // lichte navigatiebalk
         if (wakker) v |= View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
         getWindow().getDecorView().setSystemUiVisibility(v);
-        if (wakker) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (wakker && !uit) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
@@ -144,6 +145,7 @@ public final class Scherm extends Activity {
 
     @Override protected void onNewIntent(android.content.Intent i) {
         super.onNewIntent(i);
+        if (i.hasCategory(Intent.CATEGORY_HOME)) { if (eigen) js("window.onStart&&onStart()"); return; }
         if ("energie".equals(i.getStringExtra("tab"))) js("typeof ACT!=='undefined'&&ACT.tab('energie')");
     }
 
@@ -236,7 +238,7 @@ public final class Scherm extends Activity {
         @JavascriptInterface public void login(final String adres, final String naar) {
             if (!eigen || !adres.matches("(?i)https?://.*")) return;
             runOnUiThread(new Runnable() {
-                @Override public void run() { eigen = false; kijk = 0; kijken(); terug = naar; web.loadUrl(adres); }
+                @Override public void run() { eigen = false; kijk = 0; uit = false; kijken(); terug = naar; web.loadUrl(adres); }
             });
         }
 
@@ -370,7 +372,39 @@ public final class Scherm extends Activity {
 
         @JavascriptInterface public void awake(final boolean a) {
             if (!eigen) return;
-            runOnUiThread(new Runnable() { @Override public void run() { wakker = a; balken(); wifi(a && voor); } });
+            runOnUiThread(new Runnable() { @Override public void run() { wakker = a; balken(); wifi(a && voor && !zuinig); } });
+        }
+
+        @JavascriptInterface public String startstand() { return eigen && Apps.isStart(Scherm.this) ? "ja" : "nee"; }
+        @JavascriptInterface public void startscherm(final boolean aan) {
+            if (!eigen) return;
+            runOnUiThread(new Runnable() { @Override public void run() { Apps.stel(Scherm.this, aan); } });
+        }
+        @JavascriptInterface public boolean appstart(String pakket, String scherm) { return eigen && Apps.open(Scherm.this, pakket, scherm); }
+        @JavascriptInterface public void apps() {
+            if (!eigen) return;
+            new Thread() { @Override public void run() { Apps.lijst(Scherm.this, new Apps.Geef() { @Override public void js(String s) { Scherm.this.js(s); } }); } }.start();
+        }
+
+        /** Hoe vol is de accu, en hangt het toestel aan de lader? */
+        @JavascriptInterface public String accu() {
+            if (!eigen) return "{}";
+            try {
+                Intent i = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                if (i == null) return "{}";
+                int n = i.getIntExtra("level", -1), vol = i.getIntExtra("scale", 100);
+                return "{\"p\":" + (n < 0 || vol <= 0 ? -1 : Math.round(100f * n / vol)) + ",\"laadt\":" + (i.getIntExtra("plugged", 0) != 0) + "}";
+            } catch (Exception e) { return "{}"; }
+        }
+
+        /** z: wifi mag slapen tussen berichten. u: het toestel mag het scherm zelf uitzetten. s: tonen boven het vergrendelscherm. */
+        @JavascriptInterface public void zuinig(final boolean z, final boolean u, final boolean s) {
+            if (!eigen) return;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                zuinig = z; uit = u; opslot = s;
+                if (opslot) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+                balken(); wifi(wakker && voor && !zuinig);
+            } });
         }
 
         @JavascriptInterface public void api(final String id, final String methode, final String basis, final String pad, final String inhoud, final String sleutel) {

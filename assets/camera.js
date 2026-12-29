@@ -85,7 +85,7 @@ setInterval(() => {
   if (camL && ui.sheet !== 'cam') camStop();
   if (ui.sheet === 'cam' && Date.now() - touched > 300000) { closeSheet(); camStop(); toast('Live beeld gestopt na vijf minuten'); }
   if (!online || !ready || document.hidden || resting || ui.sheet === 'cam') return;
-  for (const e of document.querySelectorAll('[data-cam]')) { const c = e.dataset.cam, p = camShot(c); if (live(c) && Date.now() - p.t > (p.bad ? 60 : +e.dataset.every) * 1000) camGrab(c); }
+  for (const e of document.querySelectorAll('[data-cam]')) { const c = e.dataset.cam, p = camShot(c); if (live(c) && Date.now() - p.t > (p.bad ? 60 : +e.dataset.every * (zn && Date.now() - touched > 15000 ? 6 : 1)) * 1000) camGrab(c); }
 }, 1000);
 /* Spraak: laat de camera zien */
 function sayCam(t) {
