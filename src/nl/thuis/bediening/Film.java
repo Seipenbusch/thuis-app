@@ -18,29 +18,33 @@ import java.util.Collections;
 /** Geeft het dagfilmpje in het eigen netwerk aan de tv. Eén bestand, een onraadbaar adres, en na een tijd stopt het vanzelf. */
 final class Film {
     static final int GROOTST = 80000000;
-    static int RUST = 25 * 60 * 1000; // zo lang blijft het filmpje op te halen na de laatste vraag
-    private static ByteArrayOutputStream bouw;
-    private static byte[] film;
+    private static ByteArrayOutputStream bouw, bouwLus;
+    private static byte[] film, lus; // eerst film, daarna een paar keer lus
+    private static int keer = 0;
     private static String pad = "", soort = "";
     private static ServerSocket deur;
     private static int klanten = 0;
 
-    static synchronized void begin() { bouw = new ByteArrayOutputStream(); }
+    static synchronized void begin() { bouw = new ByteArrayOutputStream(); bouwLus = new ByteArrayOutputStream(); }
 
-    static synchronized void deel(byte[] b) throws IOException {
-        if (bouw == null || bouw.size() + b.length > GROOTST) { bouw = null; throw new IOException("Filmpje is te groot"); }
-        bouw.write(b, 0, b.length);
+    /** Een stuk erbij: van het begin, of van het deel dat zich herhaalt. */
+    static synchronized void deel(byte[] b, boolean herhaal) throws IOException {
+        if (bouw == null || bouw.size() + bouwLus.size() + b.length > GROOTST) { bouw = null; bouwLus = null; throw new IOException("Filmpje is te groot"); }
+        (herhaal ? bouwLus : bouw).write(b, 0, b.length);
     }
 
     /** Zet het filmpje klaar en geeft het adres waarop de tv het kan ophalen. */
-    static synchronized String klaar(String mime, String huis) throws IOException {
+    static synchronized String klaar(String mime, String huis, int herhaal, int minuten) throws IOException {
         if (bouw == null || bouw.size() == 0) throw new IOException("Er is geen filmpje");
         if (!mime.matches("video/mp4|image/jpeg")) throw new IOException("Onbekend soort bestand");
         InetAddress hier = adres(huis);
         if (hier == null) throw new IOException("Dit toestel zit niet op je wifi");
         sluit();
         film = bouw.toByteArray();
+        lus = bouwLus.toByteArray();
+        keer = lus.length == 0 ? 0 : Math.max(0, herhaal);
         bouw = null;
+        bouwLus = null;
         soort = mime;
         byte[] r = new byte[12];
         new SecureRandom().nextBytes(r);
@@ -50,7 +54,7 @@ final class Film {
         final ServerSocket d = new ServerSocket();
         d.setReuseAddress(true);
         d.bind(new InetSocketAddress(hier, 0));
-        d.setSoTimeout(RUST);
+        d.setSoTimeout((Math.max(5, Math.min(300, minuten)) + 15) * 60000); // daarna is het niet meer op te halen
         deur = d;
         Thread t = new Thread() { @Override public void run() { open(d); } };
         t.setDaemon(true);
@@ -62,6 +66,7 @@ final class Film {
         if (deur != null) try { deur.close(); } catch (IOException e) { /* was al dicht */ }
         deur = null;
         film = null;
+        lus = null;
     }
 
     private static void open(ServerSocket d) {
@@ -89,27 +94,33 @@ final class Film {
             if (r.isEmpty()) break;
             if (r.toLowerCase(java.util.Locale.ROOT).startsWith("range:")) bereik = r.substring(6).trim();
         }
-        byte[] f;
+        byte[] f, l;
+        long groot;
         String p, s;
-        synchronized (Film.class) { f = film; p = pad; s = soort; }
+        synchronized (Film.class) { f = film; l = lus; groot = f == null ? 0 : f.length + (long) l.length * keer; p = pad; s = soort; }
         OutputStream uit = k.getOutputStream();
         String[] w = eerste.split(" ");
         boolean hoofd = w[0].equals("HEAD");
         if (f == null || w.length < 2 || !(hoofd || w[0].equals("GET")) || !w[1].split("\\?")[0].equals(p)) { kop(uit, "404 Not Found", "Content-Length: 0\r\n"); return; }
-        int van = 0, tot = f.length - 1;
+        long van = 0, tot = groot - 1;
         boolean deels = false;
         if (bereik != null && bereik.matches("bytes=(\\d{1,10}-\\d{0,10}|-\\d{1,10})")) {
             String[] g = bereik.substring(6).split("-", -1);
             long a, b;
-            if (g[0].isEmpty()) { a = Math.max(0, f.length - Long.parseLong(g[1])); b = f.length - 1; }
-            else { a = Long.parseLong(g[0]); b = g[1].isEmpty() ? f.length - 1 : Math.min(f.length - 1, Long.parseLong(g[1])); }
-            if (a > b) { kop(uit, "416 Range Not Satisfiable", "Content-Range: bytes */" + f.length + "\r\nContent-Length: 0\r\n"); return; }
-            van = (int) a; tot = (int) b; deels = true;
+            if (g[0].isEmpty()) { a = Math.max(0, groot - Long.parseLong(g[1])); b = groot - 1; }
+            else { a = Long.parseLong(g[0]); b = g[1].isEmpty() ? groot - 1 : Math.min(groot - 1, Long.parseLong(g[1])); }
+            if (a > b) { kop(uit, "416 Range Not Satisfiable", "Content-Range: bytes */" + groot + "\r\nContent-Length: 0\r\n"); return; }
+            van = a; tot = b; deels = true;
         }
-        kop(uit, deels ? "206 Partial Content" : "200 OK", "Content-Type: " + s + "\r\nContent-Length: " + (tot - van + 1) + "\r\n" + (deels ? "Content-Range: bytes " + van + "-" + tot + "/" + f.length + "\r\n" : "")
+        kop(uit, deels ? "206 Partial Content" : "200 OK", "Content-Type: " + s + "\r\nContent-Length: " + (tot - van + 1) + "\r\n" + (deels ? "Content-Range: bytes " + van + "-" + tot + "/" + groot + "\r\n" : "")
             + "Accept-Ranges: bytes\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: no-store\r\ntransferMode.dlna.org: " + (s.startsWith("video") ? "Streaming" : "Interactive") + "\r\ncontentFeatures.dlna.org: DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000\r\n");
         if (hoofd) return;
-        for (int i = van; i <= tot; i += 65536) uit.write(f, i, Math.min(65536, tot - i + 1));
+        for (long i = van; i <= tot; ) {
+            byte[] d = i < f.length ? f : l;
+            int o = (int) (i < f.length ? i : (i - f.length) % l.length), n = (int) Math.min(Math.min(65536, d.length - o), tot - i + 1);
+            uit.write(d, o, n);
+            i += n;
+        }
         uit.flush();
     }
 

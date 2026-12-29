@@ -294,13 +294,13 @@ public final class Scherm extends Activity {
             }.start();
         }
 
-        /** Het dagfilmpje: begin, deel (base64), klaar (soort|adres van Home Assistant) of stop. Geeft bij klaar het adres voor de tv. */
+        /** Het dagfilmpje: begin, deel en lus (base64), klaar (soort|adres van Home Assistant|herhalingen|minuten) of stop. Geeft bij klaar het adres voor de tv. */
         @JavascriptInterface public String film(String wat, String inhoud) {
             if (!eigen) return "";
             try {
                 if ("begin".equals(wat)) Film.begin();
-                else if ("deel".equals(wat)) Film.deel(Base64.decode(inhoud, Base64.DEFAULT));
-                else if ("klaar".equals(wat)) { String[] d = inhoud.split("\\|", 2); return Film.klaar(d[0], d[1]); }
+                else if ("deel".equals(wat) || "lus".equals(wat)) Film.deel(Base64.decode(inhoud, Base64.DEFAULT), "lus".equals(wat));
+                else if ("klaar".equals(wat)) { String[] d = inhoud.split("\\|", 4); return Film.klaar(d[0], d[1], Integer.parseInt(d[2]), Integer.parseInt(d[3])); }
                 else if ("stop".equals(wat)) Film.sluit();
                 return "ok";
             } catch (Exception e) { return "FOUT " + e.getMessage(); }

@@ -15,7 +15,8 @@ const TVKL = {
   nacht: { n: 'Nacht', g: ['#232a58', '#12162f', '#080a18'], a: '76,86,168', b: '42,47,106', ac: '#b9c2ff', land: ['#1a2046', '#0a0d20'], zon: 'maan' }
 };
 const tvMom = () => (Array.isArray(cfg.mom) && cfg.mom.length ? cfg.mom : MOM0);
-const tvOpt = () => ({ stem: true, blijf: 1, uit: true, ochtend: false, ...(cfg.tvo || {}) });
+const tvOpt = () => ({ vorm: 'lus', duur: 60, stem: true, blijf: 1, uit: true, ochtend: false, mz: true, mzn: 'Coffee Table Jazz', mzs: true, ...(cfg.tvo || {}) });
+const isLus = () => tvOpt().vorm !== 'los'; /* alles in één scherm, doorlopend en zonder stem */
 const putMom = (id, o) => { setCfg('mom', tvMom().map((m) => (m.id === id ? { ...m, ...o } : m))); render(); };
 /* Het moment dat bij de tijd past; na middernacht hoort nog bij de avond ervoor. */
 function momNu(d = new Date()) { const l = [...tvMom()].sort((a, b) => a.van.localeCompare(b.van)), t = clock(d); return [...l].reverse().find((m) => m.van <= t) || l[l.length - 1]; }
@@ -123,9 +124,10 @@ async function maker(tl, m, start) {
   const lijn = (x, y, w) => { c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(x, y, w, 2); }, rond = (x, y, w, h, r) => { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); };
   const Z = '#c9dcdc', MU = 'rgba(255,255,255,.74)';
   const onder = (s, x) => met(uitl((s - 0.5) / 0.7), 0, 40, () => { c.font = `400 38px ${F}`; if ('letterSpacing' in c) c.letterSpacing = '0px'; const w = x.zeg.split(' '), r = ['']; for (const q of w) { if (c.measureText(r[r.length - 1] + ' ' + q).width > 1640) r.push(''); r[r.length - 1] = (r[r.length - 1] + ' ' + q).trim(); } r.slice(0, 2).forEach((q, i) => T(q, 960, 1000 - (Math.min(2, r.length) - 1 - i) * 50, 38, { al: 'center', k: '#eaf5f3' })); });
-  function achter(t) {
+  function achter(t, w) {
+    const q = (f) => t * (w || f);
     let g = bc.createLinearGradient(0, 0, 400, 270); K.g.forEach((k, i) => g.addColorStop([0, 0.55, 1][i], k)); bc.fillStyle = g; bc.fillRect(0, 0, 480, 270);
-    for (const [k, x, y, r, a] of [[K.a, 62 + 22 * Math.sin(t * 0.32), -8 + 17 * Math.cos(t * 0.27), 188, 0.6], [K.b, 462 + 27 * Math.cos(t * 0.25), 262 + 22 * Math.sin(t * 0.3), 212, 0.66]]) { g = bc.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${k},${a})`); g.addColorStop(1, `rgba(${k},0)`); bc.fillStyle = g; bc.fillRect(0, 0, 480, 270); }
+    for (const [k, x, y, r, a] of [[K.a, 62 + 22 * Math.sin(q(0.32)), -8 + 17 * Math.cos(q(0.27)), 188, 0.6], [K.b, 462 + 27 * Math.cos(q(0.25)), 262 + 22 * Math.sin(q(0.3)), 212, 0.66]]) { g = bc.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${k},${a})`); g.addColorStop(1, `rgba(${k},0)`); bc.fillStyle = g; bc.fillRect(0, 0, 480, 270); }
     c.imageSmoothingQuality = 'high'; c.drawImage(bg, 0, 0, 1920, 1080);
   }
   const balken = (l, x, y, w, h, p, licht) => { const lo = Math.min(0, ...l.map((q) => q[0])), hi = Math.max(0.01, ...l.map((q) => q[0])), b = w / l.length; l.forEach(([v, aan], i) => { const H = Math.max(6, h * (0.08 + 0.92 * (v - lo) / (hi - lo)) * p(i)); c.fillStyle = 'rgba(255,255,255,.27)'; rond(x + i * b, y - H, b * 0.72, H, Math.min(b * 0.2, H / 2)); c.fill(); if (aan && licht > 0) { c.save(); c.globalAlpha *= licht; c.fillStyle = K.ac; c.fill(); c.restore(); } }); };
@@ -182,16 +184,47 @@ async function maker(tl, m, start) {
     const kol = ag ? (r.length > 1 ? [r.filter((_, i) => i % 2 === 0), [ag], r.filter((_, i) => i % 2 === 1)] : r.length ? [r, [ag]] : [[ag]]) : r.length > 3 ? [0, 1, 2].map((n) => r.filter((_, i) => i % 3 === n)) : r.map((q) => [q]); if (!kol.length) return uit;
     const B = (W - g * (kol.length - 1)) / kol.length; kol.forEach((k, i) => rest(k, x0 + i * (B + g), B)); return uit;
   }
+  let fs = null; /* tellen sinds deze tegel aan de beurt is */
+  const golf = (i, stap, d) => (fs == null ? 0 : Math.sin(Math.PI * kl01((fs - 0.2 - i * stap) / d)));
   function tegel(q, X, Y, W, H) {
     const rij = (l, hoog) => l.slice(0, Math.max(1, Math.floor(H / hoog)));
-    if (q.s === 'weer') { c.drawImage(I[q.c], X - 6, Y - 4, 112, 112); T(q.t + '°', X + 122, Y + 88, 92, { w: 500 }); T(q.txt, X + 270, Y + 46, 29, { max: W - 270 }); T(q.sub, X + 270, Y + 86, 26, { k: Z, max: W - 270 }); if (H > 220) q.u.forEach((u, i) => { const x = X + (W * (i + 0.5)) / q.u.length; T(u.u, x, Y + 160, 24, { al: 'center', k: Z }); c.drawImage(I[u.c], x - 25, Y + 172, 50, 50); T(Math.round(u.t) + '°', x + 3, Y + 256, 28, { w: 600, al: 'center' }); }); }
-    else if (q.s === 'agenda') { if (!q.l.length) T(V('Niets gepland', 'Nothing planned'), X, Y + 60, 44, { w: 500 }); rij(q.l, 116).forEach(([u, n, w], i) => { const y = Y + i * 116; if (i) lijn(X, y - 6, W); T(u, X, y + 46, u.length > 5 ? 24 : 33, { w: 600, k: i ? '#fff' : K.ac }); T(n, X + 122, y + 46, 33, { w: 500, max: W - 122 }); if (w) T(w, X + 122, y + 84, 25, { k: Z, max: W - 122 }); }); }
-    else if (q.s === 'reis') { T(duurV(tripTime(q.m)), X, Y + 66, 66, { w: 500 }); T(q.late ? q.late + V(' min vertraging', ' min delay') : V('Geen vertraging', 'No delays'), X, Y + 116, 27, { k: Z, max: W }); T(V('Nu weg, aankomst ', 'Leave now, arrive ') + q.tot, X, Y + 154, 27, { k: Z, max: W }); }
-    else if (q.s === 'stroom') { T(q.groot, X, Y + 62, 60, { w: 500, max: W }); T(q.sub, X, Y + 108, 26, { k: Z, max: W }); if (H > 210) balken(q.l, X, Y + H - 4, W + 6, Math.min(130, H - 140), () => 1, 1); }
-    else if (q.s === 'lijst' || q.s === 'kijken') { const l = rij(q.l, 66); l.forEach((n, i) => { const y = Y + i * 66; if (q.s === 'lijst') { c.strokeStyle = MU; c.lineWidth = 3; rond(X, y + 14, 32, 32, 9); c.stroke(); } T(n, X + (q.s === 'lijst' ? 52 : 0), y + 41, 31, { max: W - 52 }); }); }
-    else { if (!q.l.length) T(q.leeg || '', X, Y + 52, 40, { w: 500, max: W }); rij(q.l, 62).forEach(([a, b], i) => { T(a, X, Y + i * 62 + 40, 30, { w: 500, max: W * 0.5 }); T(b, X + W, Y + i * 62 + 40, 28, { al: 'right', k: Z, max: W * 0.46 }); }); }
+    if (q.s === 'weer') { const Y0 = Y + Math.min(90, Math.max(0, H - 270)); c.drawImage(I[q.c], X - 6, Y - 4, 112, 112); T(q.t + '°', X + 122, Y + 88, 92, { w: 500 }); T(q.txt, X + 270, Y + 46, 29, { max: W - 270 }); T(q.sub, X + 270, Y + 86, 26, { k: Z, max: W - 270 }); if (H > 400 && q.u.length > 1) { /* hoge tegel: de temperatuur als lijn */
+        const lo = Math.min(...q.u.map((u) => u.t)), hi = Math.max(...q.u.map((u) => u.t)), amp = Math.min(90, H - 346), y2 = Y + (174 + H) / 2 + amp / 2 + 20, pt = q.u.map((u, i) => [X + (W * (i + 0.5)) / q.u.length, y2 - ((u.t - lo) / Math.max(4, hi - lo)) * amp]);
+        c.strokeStyle = K.ac; c.lineWidth = 5; c.lineJoin = c.lineCap = 'round'; c.beginPath(); pt.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke();
+        q.u.forEach((u, i) => { const [x, y0] = pt[i], y = y0 - 9 * golf(i, 0.14, 0.6); c.drawImage(I[u.c], x - 25, y - 122, 50, 50); T(Math.round(u.t) + '°', x + 3, y - 36, 28, { w: 600, al: 'center' }); T(u.u, x, Y + H - 4, 24, { al: 'center', k: Z }); });
+      } else if (H > 220) q.u.forEach((u, i) => { const x = X + (W * (i + 0.5)) / q.u.length, Y = Y0 - 9 * golf(i, 0.14, 0.6); T(u.u, x, Y + 160, 24, { al: 'center', k: Z }); c.drawImage(I[u.c], x - 25, Y + 172, 50, 50); T(Math.round(u.t) + '°', x + 3, Y + 256, 28, { w: 600, al: 'center' }); }); }
+    else if (q.s === 'agenda') { if (!q.l.length) T(V('Niets gepland', 'Nothing planned'), X, Y + 60, 44, { w: 500 }); rij(q.l, 116).forEach(([u, n, w], i) => { const y = Y + i * 116; if (i) lijn(X, y - 6, W); c.save(); c.translate(12 * golf(i, 0.55, 0.9), 0); T(u, X, y + 46, u.length > 5 ? 24 : 33, { w: 600, k: i ? '#fff' : K.ac }); T(n, X + 122, y + 46, 33, { w: 500, max: W - 122 }); if (w) T(w, X + 122, y + 84, 25, { k: Z, max: W - 122 }); c.restore(); }); if (q.meer && H > q.l.length * 116 + 34) T(V('En nog ', 'And ') + q.meer + V('', ' more'), X + 122, Y + q.l.length * 116 + 30, 25, { k: Z }); }
+    else if (q.s === 'reis') { T(duurV(tripTime(q.m)), X, Y + 66, 66, { w: 500 }); T(q.late ? q.late + V(' min vertraging', ' min delay') : V('Geen vertraging', 'No delays'), X, Y + 116, 27, { k: Z, max: W }); T(V('Nu weg, aankomst ', 'Leave now, arrive ') + q.tot, X, Y + 154, 27, { k: Z, max: W }); if (H > 270) { const y = Y + Math.min(H - 40, 300), p = fs == null ? 1 : inuit((fs - 0.2) / 2.2), b = (u) => [X + 14 + (W - 28) * u, y - 34 * Math.sin(u * Math.PI * 2)], k = q.late ? '#ffb070' : K.ac; c.lineCap = 'round'; c.lineWidth = 9; for (const [e, kk] of [[1, 'rgba(255,255,255,.22)'], [p, k]]) { c.strokeStyle = kk; c.beginPath(); c.moveTo(...b(0)); for (let i = 1; i <= 40; i++) c.lineTo(...b((e * i) / 40)); c.stroke(); } for (const [u, z, kk] of [[0, 11, '#fff'], [1, 11, '#fff'], [p, 15, k]]) { c.beginPath(); c.arc(...b(u), z, 0, 7); c.fillStyle = kk; c.fill(); } } }
+    else if (q.s === 'stroom') { T(q.groot, X, Y + 62, 60, { w: 500, max: W }); T(q.sub, X, Y + 108, 26, { k: Z, max: W }); if (H > 210) balken(q.l, X, Y + H - 4, W + 6, Math.min(400, H - 140), (i) => 1 - 0.6 * golf(i, 0.04, 0.9), 1); }
+    else if (q.s === 'lijst' || q.s === 'kijken') { const l = rij(q.l, 66); if (q.meer && H > l.length * 66 + 34) T(V('En nog ', 'And ') + q.meer + V('', ' more'), X + 52, Y + l.length * 66 + 34, 25, { k: Z }); l.forEach((n, i) => { const y = Y + i * 66 - 7 * golf(i, 0.16, 0.6); if (q.s === 'lijst') { c.strokeStyle = MU; c.lineWidth = 3; rond(X, y + 14, 32, 32, 9); c.stroke(); } T(n, X + (q.s === 'lijst' ? 52 : 0), y + 41, 31, { max: W - 52 }); }); }
+    else { const Y1 = Y; if (!q.l.length) T(q.leeg || '', X, Y + 52, 40, { w: 500, max: W }); rij(q.l, 62).forEach(([a, b], i) => { const Y = Y1 - 7 * golf(i, 0.16, 0.6); T(a, X, Y + i * 62 + 40, 30, { w: 500, max: W * 0.5 }); T(b, X + W, Y + i * 62 + 40, 28, { al: 'right', k: Z, max: W * 0.46 }); }); }
   }
   const eind = slot.a + slot.d;
+  /* ---- doorlopende vorm: alle tegels in beeld, om de beurt opgelicht. Begin en eind van de lus zijn precies gelijk. */
+  const alleT = slot.tegels, IN = 3, BEURT = 4.2, L = Math.max(12, 1.6 + alleT.length * BEURT + 3.8), beurt = (i) => 1.6 + i * BEURT;
+  const wens = (q) => 114 + ({ weer: q.u && q.u.length ? 262 : 110, agenda: Math.max(1, (q.l || []).length) * 116, reis: 175, stroom: 240, lijst: (q.l || []).length * 66 + (q.meer ? 40 : 0), kijken: (q.l || []).length * 66 }[q.s] || Math.max(1, (q.l || []).length) * 62);
+  const plek = (() => {
+    const som = (z) => z.reduce((a, q) => a + wens(q), 0), deel = (n) => { const k = Array.from({ length: n }, () => []), ag = alleT.find((q) => q.s === 'agenda'); if (ag) k[n === 3 ? 1 : 0].push(ag);
+      for (const q of alleT) { if (q === ag) continue; let b = 0; for (let i = 1; i < n; i++) if (som(k[i]) < som(k[b])) b = i; k[b].push(q); } return k; };
+    let n = Math.min(2, alleT.length), k = deel(Math.max(1, n)); if (alleT.length > 2 && k.some((z) => 734 - 28 * (z.length - 1) < 0.84 * som(z))) { n = 3; k = deel(3); } /* twee brede kolommen als het past, anders drie */
+    const uit = new Map(), g = 28, B = (1752 - g * (n - 1)) / n; k.forEach((z, i) => { let y = 262; const vrij = 734 - g * (z.length - 1), t = som(z); for (const q of z) { const h = (vrij * wens(q)) / t; uit.set(q, [84 + i * (B + g), y, B, h]); y += h + g; } }); return uit;
+  })();
+  function lus(t) {
+    const s = t - IN, z = s < 0 ? s : s % L; achter(s, (2 * Math.PI) / L); met(uitl((t - 0.1) / 0.8), 0, 50, () => T(slot.kop, 84, 146, 84, { w: 600, max: 1100 })); met(uitl((t - 0.4) / 0.8), 0, 50, () => T(tl[0].sub, 1836, 146, 44, { al: 'right', w: 500, k: '#eaf5f3', max: 620 }));
+    /* één regel die meeloopt met de tegels */
+    const regel = (x, p) => met(p, 0, 14, () => T(x, 86, 212, 36, { k: '#dcefeb', max: 1750 })), rust = s < 0 ? uitl((t - 0.7) / 0.7) : z < 1.6 ? 1 - kl01((z - 1.25) / 0.3) : z > L - 1.1 ? uitl((z - L + 1.1) / 0.6) : 0; if (rust > 0) regel(slot.sub, rust);
+    alleT.forEach((q, i) => { const a = beurt(i), p = z < 0 ? 0 : uitl((z - a) / 0.45) * (1 - kl01((z - a - BEURT + 0.3) / 0.25)); if (p > 0 && z < a + BEURT) regel(q.zeg, p); });
+    const aan = z < 0 || !alleT.length ? 0 : kl01((z - beurt(0) + 0.1) / 0.5) * (1 - kl01((z - beurt(alleT.length)) / 0.6));
+    alleT.forEach((q, i) => {
+      const [X, Y, W, H] = plek.get(q), a = beurt(i), f = z < 0 ? 0 : inuit((z - a + 0.1) / 0.5) * (1 - inuit((z - a - BEURT + 0.1) / 0.5)), k = Math.max(0.7, Math.min(W / 560, 1.35, H / wens(q)));
+      met(uitl((t - 0.8 - i * 0.16) / 0.9), 0, 70, () => {
+        c.globalAlpha *= 1 - 0.45 * aan * (1 - f); c.translate(X + W / 2, Y + H / 2); c.scale(1 + 0.025 * f, 1 + 0.025 * f); c.translate(-W / 2, -H / 2); c.fillStyle = 'rgba(4,16,24,.46)'; rond(0, 0, W, H, 36); c.fill(); c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 1.5; c.stroke(); if (f > 0) { c.save(); c.globalAlpha *= 0.7 * f; c.strokeStyle = K.ac; c.lineWidth = 3; c.stroke(); c.restore(); }
+        c.save(); c.clip(); c.scale(k, k); fs = z >= a && z < a + BEURT ? z - a : null; T(q.kop, 36, 62, 28, { w: 600, k: K.ac, max: W / k - 72 }); tegel(q, 36, 84, W / k - 72, H / k - 114); fs = null; c.restore();
+      });
+    });
+  }
+  const zetop = (ctx) => { c = ctx; c.save(); c.setTransform(ctx.canvas.width / 1920, 0, 0, ctx.canvas.height / 1080, 0, 0); c.globalAlpha = 1; c.textBaseline = 'alphabetic'; };
+  if (isLus()) return { lus: true, IN, L: Math.round(L * 30) / 30, eind: IN + L, stil: IN, teken(ctx, t) { zetop(ctx); lus(t); c.restore(); } };
   return { eind, stil: slot.a + 2.2, teken(ctx, t) {
     c = ctx; c.save(); c.setTransform(ctx.canvas.width / 1920, 0, 0, ctx.canvas.height / 1080, 0, 0); c.globalAlpha = 1; c.textBaseline = 'alphabetic'; achter(t); const x = tl.find((q) => t < q.a + q.d) || slot, s = t - x.a, weg = x === slot ? 0 : inuit((s - x.d + 0.45) / 0.45);
     if (weg) { c.globalAlpha = 1 - weg; c.translate(960, 540); c.scale(1 + 0.04 * weg, 1 + 0.04 * weg); c.translate(-960, -540); } P[x.s](x, s, t); c.restore();
@@ -261,11 +294,12 @@ function spoor(tl, g, sec) { const p = new Float32Array(Math.ceil(sec * 48000));
 
 /* ---------- mp4 ---------- */
 const beU = (...a) => { const b = new Uint8Array(a.length * 4), v = new DataView(b.buffer); a.forEach((x, i) => v.setUint32(i * 4, x >>> 0)); return b; };
+const beL = (kop, l) => { const b = new Uint8Array((kop.length + l.length) * 4), v = new DataView(b.buffer); kop.forEach((x, i) => v.setUint32(i * 4, x >>> 0)); for (let i = 0; i < l.length; i++) v.setUint32((kop.length + i) * 4, l[i] >>> 0); return b; };
 const plak = (l) => { const u = new Uint8Array(l.reduce((a, x) => a + x.length, 0)); let o = 0; for (const x of l) { u.set(x, o); o += x.length; } return u; };
 const doos = (n, ...l) => { const d = plak(l); return plak([beU(d.length + 8), Uint8Array.from(n, (q) => q.charCodeAt(0)), d]); };
 const h16 = (...a) => Uint8Array.from(a.flatMap((x) => [(x >> 8) & 255, x & 255]));
 /* Eén mp4 met de inhoudsopgave vooraan, zodat de tv meteen kan beginnen. Stukken: {d: bytes, t: µs, k: sleutelbeeld}. */
-function mp4(v, a, totaal) {
+function mp4(v, a, totaal, kopAlleen) {
   const M = [1, 0, 0, 0, 1, 0, 0, 0, 1].map((x, i) => (i === 8 ? 0x40000000 : x * 0x10000)), sec = Math.round(totaal * 1000), sporen = [], run = (l) => { const r = []; for (const x of l) if (r.length && r[r.length - 1][1] === x) r[r.length - 1][0]++; else r.push([1, x]); return r; };
   const spoorM = (id, q, vid) => {
     const T0 = vid ? 90000 : 48000, tt = q.l.map((x) => Math.round((x.t * T0) / 1e6)), du = tt.map((x, i) => Math.max(1, (i + 1 < tt.length ? tt[i + 1] : vid ? Math.round(totaal * T0) : x + (q.soort === 'opus' ? 960 : 1024)) - x)), som = du.reduce((x, y) => x + y, 0), groep = []; let g = null;
@@ -274,14 +308,14 @@ function mp4(v, a, totaal) {
     const sd = vid ? doos('avc1', new Uint8Array(6), h16(1), new Uint8Array(16), h16(q.w, q.h), beU(0x480000, 0x480000, 0), h16(1), new Uint8Array(32), h16(24, 0xffff), doos('avcC', q.c))
       : q.soort === 'opus' ? doos('Opus', new Uint8Array(6), h16(1), new Uint8Array(8), h16(1, 16), new Uint8Array(4), beU(48000 << 16 >>> 0), doos('dOps', Uint8Array.from([0, 1, 1, 56]), beU(48000), new Uint8Array(3)))
       : doos('mp4a', new Uint8Array(6), h16(1), new Uint8Array(8), h16(1, 16), new Uint8Array(4), beU(48000 * 65536), doos('esds', new Uint8Array(4), Uint8Array.from([3, 23 + q.c.length, 0, 1, 0, 4, 15 + q.c.length, 0x40, 0x15, 0, 0, 0, 0, 1, 0xf4, 0, 0, 1, 0xf4, 0, 5, q.c.length, ...q.c, 6, 1, 2]).map((x, i) => x)));
-    const co = new Uint8Array(8 + groep.length * 4), stbl = doos('stbl', doos('stsd', beU(0, 1), sd), doos('stts', beU(0, st.length, ...st.flat())), ...(vid ? [doos('stss', beU(0, q.l.filter((x) => x.k).length, ...q.l.flatMap((x, i) => (x.k ? [i + 1] : []))))] : []), doos('stsc', beU(0, sc.length, ...sc.flat())), doos('stsz', beU(0, 0, q.l.length, ...q.l.map((x) => x.d.length))), doos('stco', co));
+    const co = new Uint8Array(8 + groep.length * 4), stbl = doos('stbl', doos('stsd', beU(0, 1), sd), doos('stts', beL([0, st.length], st.flat())), ...(vid ? [doos('stss', ((k) => beL([0, k.length], k))(q.l.flatMap((x, i) => (x.k ? [i + 1] : []))))] : []), doos('stsc', beL([0, sc.length], sc.flat())), doos('stsz', beL([0, 0, q.l.length], q.l.map((x) => x.d.length))), doos('stco', co));
     return doos('trak', doos('tkhd', beU(3, 0, 0, id, 0, sec, 0, 0), h16(0, 0, vid ? 0 : 0x100, 0), beU(...M), beU(vid ? q.w << 16 : 0, vid ? q.h << 16 : 0)),
       doos('mdia', doos('mdhd', beU(0, 0, 0, T0, som), h16(0x55c4, 0)), doos('hdlr', beU(0, 0), Uint8Array.from(vid ? 'vide' : 'soun', (x) => x.charCodeAt(0)), new Uint8Array(13)),
         doos('minf', vid ? doos('vmhd', beU(1, 0, 0)) : doos('smhd', beU(0, 0)), doos('dinf', doos('dref', beU(0, 1), doos('url ', beU(1)))), stbl)));
   };
   const maakMoov = () => { sporen.length = 0; return doos('moov', doos('mvhd', beU(0, 0, 0, 1000, sec, 0x10000), h16(0x100, 0), beU(0, 0), beU(...M), new Uint8Array(24), beU(3)), spoorM(1, v, true), ...(a ? [spoorM(2, a, false)] : [])); };
   const ftyp = doos('ftyp', Uint8Array.from('isom', (x) => x.charCodeAt(0)), beU(512), Uint8Array.from('isomiso2avc1mp41', (x) => x.charCodeAt(0))), moov = maakMoov(), alle = [], plekken = sporen.map((g) => g.map(() => 0));
-  sporen.forEach((g, n) => g.forEach((x, i) => alle.push({ s: x.s, n, i, x }))); alle.sort((p, q) => p.s - q.s || p.n - q.n); let o = ftyp.length + moov.length + 8; const inh = []; for (const q of alle) { plekken[q.n][q.i] = o; o += q.x.z; inh.push(...q.x.l); }
+  sporen.forEach((g, n) => g.forEach((x, i) => alle.push({ s: x.s, n, i, x }))); alle.sort((p, q) => p.s - q.s || p.n - q.n); let o = ftyp.length + moov.length + 8; const inh = []; for (const q of alle) { plekken[q.n][q.i] = o; o += q.x.z; if (!kopAlleen) inh.push(...q.x.l); }
   /* de plekken achteraf invullen in stco */
   const dv = new DataView(moov.buffer); let n = 0; for (let i = 0; i + 4 < moov.length && n < plekken.length; i++) if (moov[i] === 115 && moov[i + 1] === 116 && moov[i + 2] === 99 && moov[i + 3] === 111 && dv.getUint32(i - 4) === 16 + plekken[n].length * 4) { dv.setUint32(i + 8, plekken[n].length); plekken[n].forEach((p, k) => dv.setUint32(i + 12 + k * 4, p)); n++; }
   return plak([ftyp, moov, beU(o - ftyp.length - moov.length), Uint8Array.from('mdat', (x) => x.charCodeAt(0)), ...inh]);
@@ -290,17 +324,17 @@ function mp4(v, a, totaal) {
 /* ---------- omzetten ---------- */
 let filmRun = 0;
 const adem = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
-async function zoekCodec(w, h) { for (const codec of w > 1300 ? ['avc1.640028', 'avc1.4d0028', 'avc1.42e028'] : ['avc1.64001f', 'avc1.4d001f', 'avc1.42e01f']) { const k = { codec, width: w, height: h, bitrate: w > 1300 ? 6e6 : 3.5e6, framerate: 30, avc: { format: 'avc' } }; try { if ((await VideoEncoder.isConfigSupported(k)).supported) return k; } catch { /* volgende */ } } return null; }
+async function zoekCodec(w, h) { for (const codec of w > 1300 ? ['avc1.640028', 'avc1.4d0028', 'avc1.42e028'] : ['avc1.64001f', 'avc1.4d001f', 'avc1.42e01f']) { const k = { codec, width: w, height: h, bitrate: (w > 1300 ? 6e6 : 3.5e6) * (isLus() ? 0.75 : 1), framerate: 30, avc: { format: 'avc' } }; try { if ((await VideoEncoder.isConfigSupported(k)).supported) return k; } catch { /* volgende */ } } return null; }
 async function filmMaken(mk, tl, geluid, blijf, stand) {
   const run = ++filmRun, weg = () => { if (run !== filmRun) throw new Error('Gestopt'); }, totaal = mk.eind + blijf * 60;
   if (!window.VideoEncoder) throw new Error('geen-video');
   const beeld = async (w, h, proef) => {
     const k = await zoekCodec(w, h); if (!k) return null; const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d', { alpha: false }), l = []; let c = null, fout = null;
     const en = new VideoEncoder({ output: (q, m) => { const d = new Uint8Array(q.byteLength); q.copyTo(d); l.push({ d, t: q.timestamp, k: q.type === 'key' }); if (m && m.decoderConfig && m.decoderConfig.description && !c) { const s = m.decoderConfig.description; c = s.buffer ? new Uint8Array(s.buffer, s.byteOffset, s.byteLength).slice() : new Uint8Array(s).slice(); } }, error: (e) => { fout = e; } });
-    en.configure(k); const n1 = Math.ceil(Math.min(mk.stil, mk.eind) * 30), stil = n1 / 30, n2 = Math.max(0, Math.floor(totaal - stil)), t0 = performance.now();
+    en.configure(k); const kop = mk.lus ? mk.IN * 30 : 0, n1 = mk.lus ? kop + Math.round(mk.L * 30) : Math.ceil(Math.min(mk.stil, mk.eind) * 30), stil = n1 / 30, n2 = mk.lus ? 0 : Math.max(0, Math.floor(totaal - stil)), t0 = performance.now();
     try {
       for (let i = 0; i < n1 + n2; i++) {
-        const t = i < n1 ? i / 30 : stil + (i - n1); mk.teken(cx, t); const f = new VideoFrame(cv, { timestamp: Math.round(t * 1e6), duration: i < n1 ? 33333 : 1e6 }); en.encode(f, { keyFrame: i % 60 === 0 || (i >= n1 && (i - n1) % 5 === 0) }); f.close();
+        const t = i < n1 ? i / 30 : stil + (i - n1); mk.teken(cx, t); const f = new VideoFrame(cv, { timestamp: Math.round(t * 1e6), duration: i < n1 ? 33333 : 1e6 }); en.encode(f, { keyFrame: (mk.lus && i >= kop ? (i - kop) % 60 : i % 60) === 0 || (i >= n1 && (i - n1) % 5 === 0) }); f.close();
         for (let z = 0; en.encodeQueueSize > 6 && !fout; z++) { await (z < 50 ? adem() : nap(4)); if (z > 4000) throw new Error('Het omzetten loopt vast'); } if (i % 4 === 0) { await adem(); weg(); if (fout) throw fout; } if (i % 15 === 0) stand(i / (n1 + n2));
         if (proef && i === 45 && performance.now() - t0 > 3600) { en.close(); return 'traag'; }
       }
@@ -308,6 +342,10 @@ async function filmMaken(mk, tl, geluid, blijf, stand) {
     } finally { if (en.state !== 'closed') en.close(); }
   };
   let v = await beeld(1920, 1080, true).catch((e) => { if (e.message === 'Gestopt') throw e; return null; }); weg(); if (!v || v === 'traag') v = await beeld(1280, 720); if (!v) throw new Error('geen-video');
+  if (mk.lus) { /* het deel na de opening herhalen: de gegevens gaan maar één keer naar de tv-server, de inhoudsopgave telt ze vaker */
+    const kn = mk.IN * 30, kop = v.l.slice(0, kn), l = v.l.slice(kn), z = l.reduce((x, q) => x + q.d.length, 0); if (kop.length !== kn || !l.length || !l[0].k) throw new Error('Het omzetten ging niet goed'); const keer = Math.max(1, Math.min(Math.ceil((blijf * 60) / mk.L), Math.floor(1.9e9 / z))), al = [...kop];
+    for (let i = 0; i < keer; i++) for (const q of l) al.push({ d: q.d, k: q.k, t: q.t + i * mk.L * 1e6 }); const tot = mk.IN + keer * mk.L; return { data: plak([mp4({ ...v, l: al }, null, tot, true), ...kop.map((q) => q.d)]), herhaal: plak(l.map((q) => q.d)), keer, totaal: tot };
+  }
   let a = null; if (geluid && window.AudioEncoder) a = await klank(spoor(tl, geluid, totaal)).catch(() => null); weg(); return { v, a, data: mp4(v, a, totaal), totaal };
 }
 async function klank(p) {
@@ -319,40 +357,84 @@ async function klank(p) {
   return null;
 }
 const naarB64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
-function filmAdres(data, soort) {
-  const doe = (w, x) => { const r = N.film(w, x || ''); if (/^FOUT/.test(r)) throw new Error(r.slice(5)); return r; }; doe('begin'); for (let i = 0; i < data.length; i += 600000) doe('deel', naarB64(data.subarray(i, i + 600000)));
-  let huis = ''; try { huis = new URL(url).hostname; } catch { /* zoekt zelf */ } return doe('klaar', soort + '|' + huis);
+function filmAdres(data, soort, lusdeel, keer, min) {
+  const doe = (w, x) => { const r = N.film(w, x || ''); if (/^FOUT/.test(r)) throw new Error(r.slice(5)); return r; }; doe('begin'); for (const [w, x] of [['deel', data], ['lus', lusdeel || new Uint8Array(0)]]) for (let i = 0; i < x.length; i += 600000) doe(w, naarB64(x.subarray(i, i + 600000)));
+  let huis = ''; try { huis = new URL(url).hostname; } catch { /* zoekt zelf */ } return doe('klaar', [soort, huis, keer || 0, Math.ceil(min || 25)].join('|'));
 }
 
 /* ---------- tonen ---------- */
 const tvBezig = () => { const t = getTv(), d = tvDoel(), x = getXbox(); return (d && ['playing', 'buffering', 'paused'].includes(S[d].state)) || (x && playerOn(x) && t && playerOn(t)); };
 const verser = async () => { await Promise.race([Promise.all([loadAgenda(true), loadPrices(), loadBase()]).catch(() => 0), nap(6000)]); };
+/* Maakt het filmpje en zet het klaar voor de tv. */
+async function filmKlaar(m, minuten, zet) {
+  await verser(); const o = tvOpt(), l = stijl(verhaal(m)), g = !isLus() && o.stem ? await spreek(l.map((x) => x.zeg)) : null; zet({ stil: !isLus() && o.stem && !g }); const tl = tijdlijn(l, g), mk = await maker(tl, m, new Date()); let f, soort = 'video/mp4';
+  try { f = await filmMaken(mk, tl, g, isLus() ? minuten : +o.blijf, (p) => zet({ p })); }
+  catch (e) { if (e.message !== 'geen-video') throw e; /* oude tablet: dan een stilstaand beeld */ const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1080; mk.teken(cv.getContext('2d'), mk.stil); f = { data: new Uint8Array(await (await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92))).arrayBuffer()), totaal: isLus() ? minuten * 60 : 20 + o.blijf * 60 }; soort = 'image/jpeg'; zet({ plaat: true }); }
+  return { u: filmAdres(f.data, soort, f.herhaal, f.keer, f.totaal / 60), soort, duur: f.totaal };
+}
+async function naarTv(d, f, titel) {
+  const voor = S[d].last_changed; await call('call_service', { domain: 'media_player', service: 'play_media', target: { entity_id: d }, service_data: { media_content_id: f.u, media_content_type: f.soort, extra: { title: titel, metadata: { metadataType: 0, title: titel } } } });
+  if (f.soort !== 'video/mp4') return; let ok = false; for (let i = 0; i < 50 && !ok; i++) { ok = ['playing', 'buffering'].includes(S[d].state) && (S[d].last_changed !== voor || i > 6); if (!ok) await nap(500); } if (!ok) throw new Error('De tv heeft het filmpje gekregen, maar speelt het niet af');
+}
+/* Staat ons filmpje nog op de tv? Niet elke speler noemt het adres. */
+const onsBeeld = (a) => S[a.d] && live(a.d) && String(at(a.d).media_content_id || a.u) === a.u;
 async function toonTv(id, vanzelf) {
-  const m = tvMom().find((x) => x.id === id) || momNu(), d = tvDoel(), t = getTv(); if (ui.tvb && ui.tvb.stap !== 'klaar') return toast('Het overzicht wordt al gemaakt');
+  const m = tvMom().find((x) => x.id === id) || momNu(), d = tvDoel(), t = getTv(), oud = ui.tvaan; if (ui.tvb && ui.tvb.stap !== 'klaar') return toast('Het overzicht wordt al gemaakt');
   if (!N || !N.film) return toast('Dit kan alleen in de Android-app'); if (!d) { ACT.tab('tvdag'); return toast('Kies eerst op welk scherm het moet komen'); }
-  const was = t && playerOn(t); if (vanzelf && (was || tvBezig())) return; if (!vanzelf && tvBezig() && !confirm('Er speelt al iets op je tv. Toch het overzicht tonen?')) return;
+  const was = oud ? oud.was : t && playerOn(t); if (vanzelf && (playerOn(t || '') || tvBezig())) return; if (!vanzelf && !oud && tvBezig() && !confirm('Er speelt al iets op je tv. Toch het overzicht tonen?')) return;
   const b = ui.tvb = { stap: 'maken', p: 0, id: m.id }, zet = (o) => { if (ui.tvb === b) { Object.assign(b, o); soon(); } }; render(); let wek = null;
   try {
-    if (t && !was) wek = Promise.resolve(wakeTv(t)).catch(() => 0); await verser(); const o = tvOpt(), l = stijl(verhaal(m)), g = o.stem ? await spreek(l.map((x) => x.zeg)) : null; zet({ stil: o.stem && !g }); const tl = tijdlijn(l, g), mk = await maker(tl, m, new Date()); let data, soort = 'video/mp4', duur;
-    try { const f = await filmMaken(mk, tl, g, +o.blijf, (p) => zet({ p })); data = f.data; duur = f.totaal; }
-    catch (e) { if (e.message !== 'geen-video') throw e; /* oude tablet: dan het slotbeeld als afbeelding */ const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1080; mk.teken(cv.getContext('2d'), mk.stil); data = new Uint8Array(await (await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92))).arrayBuffer()); soort = 'image/jpeg'; duur = 20 + o.blijf * 60; zet({ plaat: true }); }
-    const u = filmAdres(data, soort); zet({ stap: 'sturen' }); if (wek) await wek; for (let i = 0; i < 45 && !live(d); i++) await nap(1000); if (!live(d)) throw new Error(name(d) + ' is niet bereikbaar. Staat de tv aan?');
-    const voor = S[d].last_changed; await call('call_service', { domain: 'media_player', service: 'play_media', target: { entity_id: d }, service_data: { media_content_id: u, media_content_type: soort, extra: { title: m.n, metadata: { metadataType: 0, title: m.n } } } });
-    if (soort === 'video/mp4') { let ok = false; for (let i = 0; i < 50 && !ok; i++) { ok = ['playing', 'buffering'].includes(S[d].state) && (S[d].last_changed !== voor || i > 6); if (!ok) await nap(500); } if (!ok) throw new Error('De tv heeft het filmpje gekregen, maar speelt het niet af'); }
-    zet({ stap: 'klaar', fout: '', om: Date.now() }); toast(m.n + ' staat op ' + name(d)); clearTimeout(tvUitT);
-    tvUitT = setTimeout(() => { N.film('stop', ''); const eigen = !S[d] || String(at(d).media_content_id || u) === u; if (!eigen) return; if (tvOpt().uit && t && !was && playerOn(t) && !(getXbox() && playerOn(getXbox()))) svc('media_player', 'turn_off', t); else if (live(d) && ['playing', 'paused', 'idle', 'on'].includes(S[d].state) && can(d, 4096)) svc('media_player', 'media_stop', d); }, (duur + 4) * 1000);
+    if (t && !playerOn(t)) wek = Promise.resolve(wakeTv(t)).catch(() => 0); const o = tvOpt(), f = await filmKlaar(m, +o.duur, zet); zet({ stap: 'sturen' }); if (wek) await wek; for (let i = 0; i < 45 && !live(d); i++) await nap(1000); if (!live(d)) throw new Error(name(d) + ' is niet bereikbaar. Staat de tv aan?');
+    await naarTv(d, f, m.n); ui.tvaan = { id: m.id, d, t, was, u: f.u, tot: Date.now() + (isLus() ? o.duur * 60 : f.duur + 4) * 1000, vers: Date.now() + Math.min(1800, f.duur - 40) * 1000, lus: isLus(), spk: oud ? oud.spk : '', weg: 0 }; zet({ stap: 'klaar', fout: '', om: Date.now() }); toast(m.n + ' staat op ' + name(d));
+    if (isLus() && o.mz && !ui.tvaan.spk) muziekAan(ui.tvaan, vanzelf);
   } catch (e) { zet({ stap: 'klaar', fout: e.message }); if (e.message !== 'Gestopt') toast(e.message); }
 }
-let tvUitT = 0;
-ACT.tvtoon = (id) => toonTv(id); ACT.tvstop = () => { filmRun++; };
+/* Klaar: tv terug zoals hij was en de muziek stil, als de app die zelf startte. */
+function tvEinde(zelf) {
+  const a = ui.tvaan; if (!a) return; ui.tvaan = null; if (N && N.film) N.film('stop', ''); if (zelf || onsBeeld(a)) { if (tvOpt().uit && a.t && !a.was && playerOn(a.t) && !(getXbox() && playerOn(getXbox()))) svc('media_player', 'turn_off', a.t); else if (onsBeeld(a) && can(a.d, 4096)) svc('media_player', 'media_stop', a.d); }
+  if (a.spk && S[a.spk] && S[a.spk].state === 'playing') svc('media_player', 'media_pause', a.spk); render();
+}
+/* Elke paar tellen kijken: is de tijd om, is er iets anders op de tv gezet, of is het tijd voor verse gegevens? */
+async function tvWacht() {
+  const a = ui.tvaan; if (!a || !online || (ui.tvb && ui.tvb.stap !== 'klaar')) return; if (Date.now() > a.tot) return tvEinde(false);
+  const weg = !onsBeeld(a) || ['off', 'idle', 'standby', 'unavailable'].includes(S[a.d].state); a.weg = weg ? a.weg + 1 : 0; if (a.weg > 4) { ui.tvaan = null; if (N && N.film) N.film('stop', ''); return render(); } /* iemand koos zelf iets anders: afblijven */
+  const rest = (a.tot - Date.now()) / 6e4; if (!a.lus || weg || Date.now() < a.vers || rest < 2) return; const b = ui.tvb = { stap: 'maken', p: 0, id: a.id, vers: true }, zet = (o) => Object.assign(b, o);
+  try { const f = await filmKlaar(tvMom().find((x) => x.id === a.id) || momNu(), rest, zet); if (ui.tvaan === a && onsBeeld(a)) { await naarTv(a.d, f, name(a.d)); a.u = f.u; } a.vers = Date.now() + Math.min(1800, f.duur - 40) * 1000; } catch (e) { console.warn('verversen', e.message); a.vers = Date.now() + 3e5; } b.stap = 'klaar'; render();
+}
+setInterval(tvWacht, 3000);
+ACT.tvtoon = (id) => toonTv(id); ACT.tvstop = () => { filmRun++; }; ACT.tvweg = () => { tvEinde(true); toast('Overzicht gestopt'); };
+
+/* ---------- muziek erbij ---------- */
+const lijstLink = (t) => { const m = String(t).match(/(?:open\.spotify\.com\/(?:intl-\w+\/)?playlist\/|spotify:playlist:)(\w+)/); return m ? 'spotify:playlist:' + m[1] : ''; };
+/* Zoekt de afspeellijst: eerst een link, dan je eigen lijsten, dan de zoekfunctie. */
+async function zoekLijst(naam) {
+  const link = lijstLink(naam); if (link) return [{ title: 'Afspeellijst via link', media_content_type: 'playlist', media_content_id: link, sub: '' }]; const w = flat(naam), eigen = (ui.lists || []).filter((x) => flat(x.title) === w); let l = []; try { l = (await musSearch(naam)).playlists || []; } catch (e) { if (!eigen.length) throw e; }
+  const id = new Set(), al = [...eigen, ...l].filter((x) => x.media_content_id && !id.has(x.media_content_id) && id.add(x.media_content_id)); return al.sort((a, b) => (flat(b.title) === w) - (flat(a.title) === w)).slice(0, 6);
+}
+const mzSpk = () => { const o = tvOpt(); return maOn() ? (maList().includes(o.mzspk) && o.mzspk) || getSpot() : getSpot(); };
+async function muziekAan(a, vanzelf) {
+  const o = tvOpt(), i = mzSpk(); try {
+    if (!i || !live(i)) throw new Error('De speaker is niet bereikbaar'); if (vanzelf && S[i].state === 'playing') return; const g = o.mzid ? { title: o.mzt, media_content_id: o.mzid, media_content_type: 'playlist' } : (await zoekLijst(o.mzn))[0]; if (!g) throw new Error(`Afspeellijst ${o.mzn} niet gevonden`);
+    if (can(i, 32768)) await call('call_service', { domain: 'media_player', service: 'shuffle_set', target: { entity_id: i }, service_data: { shuffle: !!o.mzs } }).catch(() => 0);
+    if (isMa(i)) { const u = maUri(g.media_content_id, 'playlist'); if (!u) throw new Error('Deze lijst werkt niet op deze speaker'); await call('call_service', { domain: 'music_assistant', service: 'play_media', service_data: u, target: { entity_id: i } }); } else await call('call_service', { domain: 'media_player', service: 'play_media', service_data: { media_content_type: 'playlist', media_content_id: g.media_content_id }, target: { entity_id: i } });
+    if (ui.tvaan === a || ui.tvaan) ui.tvaan.spk = i; ui.mzfout = ''; if (!o.mzid && flat(g.title) !== flat(o.mzn)) toast(`${o.mzn} niet gevonden, nu speelt ${g.title}`);
+  } catch (e) { ui.mzfout = e.message; toast('Muziek lukt niet: ' + e.message); } render();
+}
+ACT.mzzoek = async () => { const n = tvOpt().mzn; ui.mzl = null; ui.mzbezig = true; render(); try { ui.mzl = await zoekLijst(n); ui.mzfout = ''; } catch (e) { ui.mzl = []; ui.mzfout = e.message; } ui.mzbezig = false; render(); };
+ACT.mzkies = (n) => { const g = (ui.mzl || [])[+n]; if (g) { setCfg('tvo', { ...tvOpt(), mzid: g.media_content_id, mzt: g.title }); render(); } };
+function muziekKaart() {
+  const o = tvOpt(), fld = (t, h) => `<label class="field">${t}${h}</label>`, l = ui.mzl;
+  return `<section class="card"><div class="sb"><h2>Muziek</h2>${sw(o.mz, 'tvo', 'mz', 'Muziek erbij')}</div>${!o.mz ? '' : `${fld('Afspeellijst', `<input id="mo-mzn" data-mo="o:mzn" maxlength="200" value="${esc(o.mzn)}" placeholder="Naam of Spotify-link" autocomplete="off">`)}<div class="fill"><button class="pill" ${act('mzzoek')} ${ui.mzbezig ? 'disabled' : ''}>${ui.mzbezig ? 'Zoeken' : 'Zoek afspeellijst'}</button></div>${l ? (l.length ? `<div>${l.map((g, n) => `<button class="link" ${act('mzkies', n)}><span><b>${esc(g.title)}</b><span class="mu">${o.mzid === g.media_content_id ? 'Gekozen' : esc(g.sub || 'Playlist')}</span></span></button>`).join('')}</div>` : '<p class="mu">Niet gevonden. Open de lijst in Spotify, kies Delen en Link kopiëren, en plak de link hierboven.</p>') : o.mzid ? `<p class="mu">Gekozen: ${esc(o.mzt)}</p>` : ''}${ui.mzfout ? `<p class="mu">${esc(ui.mzfout)}</p>` : ''}
+${maOn() ? fld('Speaker', `<select id="mo-mzspk" data-mo="o:mzspk"><option value="">Automatisch${mzSpk() ? ': ' + esc(name(mzSpk())) : ''}</option>${maList().map((i) => `<option value="${i}" ${o.mzspk === i ? 'selected' : ''}>${esc(name(i))}</option>`).join('')}</select>`) : ''}<div class="sb"><b style="font-weight:500">Willekeurige volgorde</b>${sw(o.mzs, 'tvo', 'mzs', 'Willekeurige volgorde')}</div>`}</section>`;
+}
 
 /* ---------- voorbeeld op dit scherm ---------- */
 let kijkR = null;
 async function kijkDag(id) {
-  const m = tvMom().find((x) => x.id === id) || momNu(); ui.sheet = 'dagfilm'; ui.dagid = m.id; ui.dagklaar = false; render(); const r = (kijkR = { ac: null }); await verser(); const o = tvOpt(), l = stijl(verhaal(m)), g = o.stem ? await spreek(l.map((x) => x.zeg)) : null; if (kijkR !== r) return;
+  const m = tvMom().find((x) => x.id === id) || momNu(); ui.sheet = 'dagfilm'; ui.dagid = m.id; ui.dagklaar = false; render(); const r = (kijkR = { ac: null }); await verser(); const o = tvOpt(), l = stijl(verhaal(m)), g = !isLus() && o.stem ? await spreek(l.map((x) => x.zeg)) : null; if (kijkR !== r) return;
   const tl = tijdlijn(l, g), mk = await maker(tl, m, new Date()), cv = $('#dagcv'); if (kijkR !== r || !cv) return; const cx = cv.getContext('2d'), t0 = performance.now(); ui.dagklaar = true; render();
   if (g) { r.ac = new AudioContext(); const p = spoor(tl, g, mk.eind), b = r.ac.createBuffer(1, p.length, 48000), s = r.ac.createBufferSource(); b.copyToChannel(p, 0); s.buffer = b; s.connect(r.ac.destination); s.start(); }
-  const stap = () => { if (kijkR !== r) return; if (ui.sheet !== 'dagfilm') return kijkUit(); const t = (performance.now() - t0) / 1000; mk.teken(cx, Math.min(t, mk.eind + 60)); touched = Date.now(); if (t < mk.eind + 20) requestAnimationFrame(stap); else closeSheet(); }; stap();
+  const stap = () => { if (kijkR !== r) return; if (ui.sheet !== 'dagfilm') return kijkUit(); const t = (performance.now() - t0) / 1000; mk.teken(cx, mk.lus ? t : Math.min(t, mk.eind + 60)); touched = Date.now(); if (t < (mk.lus ? 300 : mk.eind + 20)) requestAnimationFrame(stap); else closeSheet(); }; stap();
 }
 function kijkUit() { if (kijkR && kijkR.ac) kijkR.ac.close(); kijkR = null; }
 setInterval(() => { if (kijkR && ui.sheet !== 'dagfilm') kijkUit(); }, 700);
@@ -360,7 +442,8 @@ SHEETS.dagfilm = () => `<canvas id="dagcv" width="1280" height="720"></canvas>${
 ACT.tvkijk = (id) => { kijkDag(id).catch((e) => { closeSheet(); toast(e.message); }); };
 
 /* ---------- instellingen ---------- */
-const tvStand = () => { const b = ui.tvb; if (!b) return ''; if (b.stap === 'maken') return `<div class="banner soft"><span>Filmpje maken, ${Math.round(b.p * 100)}%</span><button class="pill" ${act('tvstop')}>Stop</button></div>`; if (b.stap === 'sturen') return '<div class="banner soft"><span>Naar de tv sturen</span></div>'; return b.fout && b.fout !== 'Gestopt' ? `<div class="banner"><span><b>Het lukte niet</b><br>${esc(b.fout)}</span></div>` : ui.stemfout ? `<div class="banner soft"><span>${esc(ui.stemfout)}. De stem van dit toestel is gebruikt.</span></div>` : b.stil ? `<div class="banner soft"><span>Dit toestel heeft geen ${enTaal() ? 'Engelse' : 'Nederlandse'} stem. Zet die aan bij de instellingen van Android, onder Tekst-naar-spraak.</span></div>` : ''; };
+const tvAanB = () => (ui.tvaan ? `<div class="banner soft"><span>${esc((tvMom().find((x) => x.id === ui.tvaan.id) || {}).n || 'Overzicht')} staat op ${esc(name(ui.tvaan.d))}, tot ${clock(new Date(ui.tvaan.tot))}</span><button class="pill" ${act('tvweg')}>Stop</button></div>` : '');
+const tvStand = () => { const b = ui.tvb; if (!b) return tvAanB(); if (b.vers && b.stap === 'maken') return tvAanB(); if (b.stap === 'maken') return `<div class="banner soft"><span>Filmpje maken, ${Math.round(b.p * 100)}%</span><button class="pill" ${act('tvstop')}>Stop</button></div>`; if (b.stap === 'sturen') return '<div class="banner soft"><span>Naar de tv sturen</span></div>'; return b.fout && b.fout !== 'Gestopt' ? `<div class="banner"><span><b>Het lukte niet</b><br>${esc(b.fout)}</span></div>` : ui.stemfout ? `<div class="banner soft"><span>${esc(ui.stemfout)}. De stem van dit toestel is gebruikt.</span></div>` : b.stil ? `<div class="banner soft"><span>Dit toestel heeft geen ${enTaal() ? 'Engelse' : 'Nederlandse'} stem. Zet die aan bij de instellingen van Android, onder Tekst-naar-spraak.</span></div>` : tvAanB(); };
 PAGES.tvdag = () => {
   if (online) loadStem();
   const l = tvDoelen(), d = tvDoel(), o = tvOpt(), nu = momNu(), fld = (t, h) => `<label class="field">${t}${h}</label>`, op = (v, n, c) => `<option value="${esc(v)}" ${String(v) === String(c) ? 'selected' : ''}>${esc(n)}</option>`, cur = tvMom().find((x) => x.id === ui.momid) || nu, vrij = Object.keys(TVBLK).filter((k) => !cur.blk.includes(k));
@@ -369,9 +452,10 @@ ${fld('Naam', `<input id="mo-n" data-mo="n" maxlength="24" value="${esc(cur.n)}"
 <div class="field">Wat je ziet, in deze volgorde</div><div>${cur.blk.map((k, i) => `<div class="lamp"><b style="font-weight:500">${TVBLK[k] || k}</b><span style="display:flex;gap:8px"><button class="rnd" aria-label="${TVBLK[k]} omhoog" ${act('momop', i)} ${i ? '' : 'disabled'}>${svg(XI.up, 20)}</button><button class="rnd" aria-label="${TVBLK[k]} weghalen" ${act('momuit', k)}>${svg(XI.close, 18)}</button></span></div>`).join('')}</div>${vrij.length ? `<div class="fill">${vrij.map((k) => `<button class="pill ghost" ${act('momin', k)}>+ ${TVBLK[k]}</button>`).join('')}</div>` : ''}
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pill main" ${act('tvtoon', cur.id)} ${ui.tvb && ui.tvb.stap !== 'klaar' ? 'disabled' : ''}>Toon op tv</button><button class="pill" ${act('tvkijk', cur.id)}>Bekijk hier</button>${MOM0.some((x) => x.id === cur.id) ? '' : `<button class="pill ghost" ${act('momweg', cur.id)}>Verwijder</button>`}</div><p class="mu">Onderdelen zonder gegevens slaat het filmpje over.</p></section></div>
 <div class="col"><section class="card"><h2>Tv</h2>${l.length ? fld('Scherm', `<select id="mo-d" data-c="cfg" data-v="tvdoel">${op('', 'Automatisch' + (d ? ': ' + name(d) : ''), cfg.tvdoel || '')}${l.map((i) => op(i, name(i) + (plat(i) === 'cast' ? ' (Google Cast)' : ' (DLNA)'), cfg.tvdoel)).join('')}</select>`) : '<p class="mu">Home Assistant kent nog geen scherm waar dit naartoe kan. Zet je tv aan en voeg in Home Assistant bij Instellingen, Apparaten en diensten Google Cast toe. Staat je tv daar niet bij, voeg dan DLNA Digital Media Renderer toe.</p>'}
-${fld('Overzicht blijft daarna staan', `<select id="mo-b" data-mo="blijf">${[[0, 'Niet'], [1, '1 minuut'], [3, '3 minuten'], [5, '5 minuten'], [10, '10 minuten']].map(([v, n]) => op(v, n, o.blijf)).join('')}</select>`)}
+${fld('Vorm', `<select id="mo-vorm" data-mo="o:vorm">${op('lus', 'Alles in één scherm, doorlopend', o.vorm)}${op('los', 'Eén onderwerp per keer, met stem', o.vorm)}</select>`)}${isLus() ? fld('Taal', `<select id="mo-taal" data-mo="o:taal">${op('nl', 'Nederlands', o.taal || 'nl')}${op('en', 'Engels', o.taal)}</select>`) : ''}
+${isLus() ? fld('Hoe lang', `<select id="mo-duur" data-mo="o:duur">${[[15, '15 minuten'], [30, 'Half uur'], [60, '1 uur'], [120, '2 uur'], [240, '4 uur']].map(([v, n]) => op(v, n, o.duur)).join('')}</select>`) : fld('Overzicht blijft daarna staan', `<select id="mo-b" data-mo="blijf">${[[0, 'Niet'], [1, '1 minuut'], [3, '3 minuten'], [5, '5 minuten'], [10, '10 minuten']].map(([v, n]) => op(v, n, o.blijf)).join('')}</select>`)}
 <div class="sb"><div><b style="font-weight:500">Tv daarna uit</b><p class="mu">Alleen als de app hem zelf aanzette</p></div>${sw(o.uit, 'tvo', 'uit', 'Tv daarna uit')}</div><div class="sb"><div><b style="font-weight:500">Tonen bij Goedemorgen</b><p class="mu">Als je in de app op Goedemorgen tikt en de tv uit staat</p></div>${sw(o.ochtend, 'tvo', 'ochtend', 'Tonen bij Goedemorgen')}</div></section>
-${stemKaart()}<section class="card"><h2>Goed om te weten</h2><p class="mu">Dit toestel maakt het filmpje en geeft het zelf aan de tv. Laat de app open tot het klaar is en gebruik dezelfde wifi als je tv. Je afspraken staan leesbaar in beeld voor iedereen in de kamer.</p></section></div></div>`;
+${isLus() ? muziekKaart() : stemKaart()}<section class="card"><h2>Goed om te weten</h2><p class="mu">Dit toestel maakt het filmpje en geeft het zelf aan de tv. Laat de app open zolang het op de tv staat en gebruik dezelfde wifi als je tv.${isLus() ? ' Elk half uur komen er verse gegevens in.' : ''} Je afspraken staan leesbaar in beeld voor iedereen in de kamer.</p></section></div></div>`;
 };
 UP.tvdag = 'meer';
 const momCur = () => tvMom().find((x) => x.id === ui.momid) || momNu();
@@ -380,7 +464,7 @@ ACT.momuit = (k) => { const m = momCur(); ui.momid = m.id; putMom(m.id, { blk: m
 ACT.momnieuw = () => { const n = (prompt('Hoe heet je moment?', 'Weekend') || '').trim().slice(0, 24); if (!n) return; const id = 'm' + Date.now().toString(36); setCfg('mom', [...tvMom(), { id, n, van: clock(new Date()), kl: 'blauw', blk: ['weer', 'agenda'] }]); ui.momid = id; render(); };
 ACT.momweg = (id) => { if (confirm('Dit moment verwijderen?')) { setCfg('mom', tvMom().filter((x) => x.id !== id)); ui.momid = ''; render(); } };
 ACT.tvo = (k) => { setCfg('tvo', { ...tvOpt(), [k]: !tvOpt()[k] }); render(); };
-document.addEventListener('change', (e) => { const k = e.target.dataset && e.target.dataset.mo; if (!k) return; const v = e.target.value.trim(); e.target.blur(); if (k.startsWith('o:')) { const q = k.slice(2); setCfg('tvo', { ...tvOpt(), [q]: ['tempo', 'hoogte'].includes(q) ? +v : v, ...(q === 'bron' ? { stemh: '' } : {}) }); if (q === 'taal') { stemT = 0; ui.haspraak = null; } return render(); } if (k === 'blijf') { setCfg('tvo', { ...tvOpt(), blijf: +v }); return render(); } if (!v) return render(); const m = momCur(); ui.momid = m.id; putMom(m.id, { [k]: v }); });
+document.addEventListener('change', (e) => { const k = e.target.dataset && e.target.dataset.mo; if (!k) return; const v = e.target.value.trim(); e.target.blur(); if (k.startsWith('o:')) { const q = k.slice(2); setCfg('tvo', { ...tvOpt(), [q]: ['tempo', 'hoogte', 'duur'].includes(q) ? +v : v, ...(q === 'mzn' ? { mzid: '', mzt: '' } : {}), ...(q === 'bron' ? { stemh: '' } : {}) }); if (q === 'taal') { stemT = 0; ui.haspraak = null; } if (q === 'mzn') ACT.mzzoek(); return render(); } if (k === 'blijf') { setCfg('tvo', { ...tvOpt(), blijf: +v }); return render(); } if (!v) return render(); const m = momCur(); ui.momid = m.id; putMom(m.id, { [k]: v }); });
 /* Goedemorgen kan het overzicht meenemen als de tv uit staat. */
 const morgenBase = RUN.Goedemorgen;
 RUN.Goedemorgen = async () => { if (tvOpt().ochtend && tvDoel()) toonTv('ochtend', true); return morgenBase(); };
