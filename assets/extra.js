@@ -40,7 +40,21 @@ document.addEventListener('click', (e) => { if (e.target.classList.contains('scr
 const top2 = (t) => `<div class="sb"><h2 style="font-size:22px">${esc(t)}</h2><button class="rnd" style="display:grid;place-items:center" aria-label="Sluiten" ${act('close')}>${svg(XI.close, 20)}</button></div>`;
 const sheet = () => (ui.sheet && SHEETS[ui.sheet] ? `<div class="scrim" data-k="sheet-${ui.sheet}"><div class="sheet" role="dialog" aria-modal="true">${SHEETS[ui.sheet]()}</div></div>` : '');
 const key = (k, l, c = '', h = false) => `<button class="${c}" aria-label="${esc(l)}" ${h ? `data-h="${k}"` : act('key', k)}>`;
+/* ---------- één lamp ---------- */
+const colMatch = (i, c) => { if (!i) return false; const a = at(i); return Array.isArray(c[2]) ? a.color_mode !== 'color_temp' && a.rgb_color && a.rgb_color.every((v, k) => Math.abs(v - c[2][k]) < 40) : a.color_mode === 'color_temp' && Math.abs(a.color_temp_kelvin - c[2]) < 260; };
+const colRow = (l, a, v) => { const kl = l.some(canColor), cur = l.find((i) => on(i) && (canColor(i) || canTemp(i))); return kl || l.some(canTemp) ? `<div class="sws">${COL.filter((c) => kl || !Array.isArray(c[2])).map((c) => `<button aria-label="${c[0]}" aria-pressed="${!!colMatch(cur, c)}" ${act(a, v + '|' + c[0])}><span style="background:${c[1]}"></span></button>`).join('')}</div>` : ''; };
+const lampSt = (i) => (!live(i) ? 'Niet bereikbaar' : on(i) ? (canDim(i) && pct([i]) ? pct([i]) + '%' : 'Aan') : 'Uit');
+const lampRow = (i) => `<div class="lamp" data-k="l-${esc(i)}"><button class="lampn" aria-label="${esc(name(i))} instellen" ${act('lampopen', i)}><i style="background:${dot(i)}"></i><b>${esc(name(i))}</b><span class="mu">${lampSt(i)}</span></button>${live(i) ? sw(on(i), 'toggle', i, name(i) + ' aan of uit') : ''}</div>`;
+const lampBri = (i, k) => (canDim(i) ? `<div class="sb"><input type="range" id="lb-${k}-${esc(i)}" min="1" max="100" aria-label="Helderheid van ${esc(name(i))}" value="${pct([i]) || 1}" data-r="lbri" data-v="${esc(i)}"><span class="val">${on(i) ? (pct([i]) || 100) + '%' : 'Uit'}</span></div>` : '');
+ACT.lampopen = (i) => { ui.lamp = i; ACT.sheet('lamp'); };
+ACT.lampcol = (v) => { const [i, c] = split(v); if (live(i)) setColor([i], COL.find((x) => x[0] === c)); };
+ACT.los = (i) => { const l = cfg.los || []; setCfg('los', l.includes(i) ? l.filter((x) => x !== i) : [...l, i]); render(); };
 const SHEETS = {
+  lamp() {
+    const i = ui.lamp; if (!S[i]) return top2('Lamp'); const r = rooms().find((q) => q.lights.includes(i));
+    return top2(name(i)) + (live(i) ? `<div class="sb"><b style="font-weight:500">${on(i) ? 'Aan' : 'Uit'}</b>${sw(on(i), 'toggle', i, name(i) + ' aan of uit')}</div>${lampBri(i, 'vel')}${colRow([i], 'lampcol', i)}` : '<p class="mu">Niet bereikbaar. Staat de lamp aan bij de schakelaar?</p>')
+      + `<div class="sb"><div><b style="font-weight:500">Los van de kamer</b><p class="mu">De schakelaar, helderheid en kleur van ${esc(r && r.id !== '-' ? r.name : 'de groep')} slaan deze lamp dan over</p></div>${sw(isLos(i), 'los', i, 'Los van de kamer')}</div>`;
+  },
   remote() {
     const t = getTv(); if (!t) return top2('Afstandsbediening');
     const arrow = (k, l, i) => key('KEY_' + k, l, '', true) + svg(i, 28) + '</button>', b = (k, l) => key('KEY_' + k, l) + l + '</button>';
@@ -111,7 +125,7 @@ PAGES.energie = () => { const h = energieBase(), t = head('Energie'); return t +
 /* ---------- goedemorgen en meedimmen ---------- */
 function morningSteps() {
   const a = getAct('Goedemorgen'), out = [], r = rooms().find((x) => x.id === a.room) || mainRoom(), c = coffee(), s = realSpot(), mv = maOn() ? (/^ma:/.test(a.speaker) && S[a.speaker.slice(3)] ? a.speaker.slice(3) : getSpot()) : '';
-  if (a.light !== 'niet' && r) for (const [l, d] of lampOn(r.lights.filter(live), a.bri, a.col, +a.fade)) out.push(['light', 'turn_on', l, d]);
+  if (a.light !== 'niet' && r) for (const [l, d] of lampOn(r.groep.filter(live), a.bri, a.col, +a.fade)) out.push(['light', 'turn_on', l, d]);
   if (a.coffee && c && c.power) out.push(['switch', 'turn_on', c.power, {}]);
   if (a.list && mv) { const [t, i] = split(a.list), m = mv, u = maUri(i, t); if (u) { if (a.vol) out.push(['media_player', 'volume_set', m, { volume_level: a.vol / 100 }]); out.push(['music_assistant', 'play_media', m, u]); } }
   else if (s && a.list) { const [t, i] = split(a.list); if (a.speaker) out.push(['media_player', 'select_source', s, { source: a.speaker }]); if (a.vol) out.push(['media_player', 'volume_set', s, { volume_level: a.vol / 100 }]); out.push(['media_player', 'play_media', s, { media_content_type: t, media_content_id: i }]); }
@@ -131,7 +145,7 @@ function followFilm() {
     const a = getAct('Film'), id = 'thuis_filmlicht', has = Object.keys(S).some((i) => at(i).id === id), r = rooms().find((x) => x.id === a.room) || mainRoom();
     try {
       if (!a.follow) { if (has) await autoApi('DELETE', id); return; } if (!r) return;
-      const go = (p, c) => lampOn(r.lights.filter(canDim), p, c).map(([e, d]) => ({ action: 'light.turn_on', target: { entity_id: e }, data: { ...d, transition: 3 } }));
+      const go = (p, c) => lampOn(r.groep.filter(canDim), p, c).map(([e, d]) => ({ action: 'light.turn_on', target: { entity_id: e }, data: { ...d, transition: 3 } }));
       await autoApi('POST', id, { alias: 'Licht dimt mee met film', description: 'Gemaakt met de app Thuis', mode: 'restart', triggers: [{ trigger: 'state', entity_id: a.follow, to: 'playing', id: 'speelt' }, { trigger: 'state', entity_id: a.follow, from: 'playing', to: ['paused', 'idle', 'off', 'standby'], id: 'pauze' }], conditions: [{ condition: 'state', entity_id: 'sun.sun', state: 'below_horizon' }], actions: [{ choose: [{ conditions: [{ condition: 'trigger', id: 'speelt' }], sequence: go(a.bri, a.col) }], default: go(40, 'Warm') }] });
       toast('Licht dimt mee met ' + name(a.follow));
     } catch (e) { toast(e.message); }
@@ -214,7 +228,7 @@ function understand(text) {
   const r = rooms().filter((x) => x.lights.length).find((x) => t.includes(flat(x.name))), all = has(/\b(alle|alles|overal|hele huis)\b/), lamp = has(/\b(licht|lichten|lamp|lampen)\b/), one = lights().find((i) => flat(name(i)).length > 3 && t.includes(flat(name(i))));
   if ((!lamp && !MOOD) || (/^(speel|draai)\b/.test(t) && !/\b(de|het|alle) (licht|lichten|lamp|lampen)\b/.test(t))) { const song = saySong(text); if (song) return song; }
   if (!(MOOD || lamp || r || one)) return null;
-  const l = one && !lamp && !MOOD ? [one] : one && !r ? [one] : all ? lights() : (r || mainRoom() || { lights: [] }).lights, where = l.length === 1 ? name(l[0]) : all ? 'Alle lampen' : (r || mainRoom() || {}).name, ok = l.filter(live);
+  const l = one && !lamp && !MOOD ? [one] : one && !r ? [one] : all ? lights() : (r || mainRoom() || { groep: [] }).groep, where = l.length === 1 ? name(l[0]) : all ? 'Alle lampen' : (r || mainRoom() || {}).name, ok = l.filter(live);
   if (!ok.length) return 'Daar vind ik geen lampen die bereikbaar zijn';
   const on2 = (p, k) => { for (const [e, d] of lampOn(ok, p, k)) svc('light', 'turn_on', e, d); };
   if (MOOD) { on2(MOOD[1], c ? c[0] : MOOD[2]); return where + ' staat klaar'; }

@@ -133,7 +133,7 @@ async function svc(domain, service, ids, data) {
 }
 
 /* ---------- instellingen delen tussen tablet en telefoon ---------- */
-const SHARED = ['tv', 'xbox', 'spotify', 'climate', 'coffee', 'weather', 'power', 'imp', 'exp', 'gas', 'scenes', 'repo', 'act', 'cal', 'bell', 'cam', 'tflash', 'list', 'looks', 'vacuum', 'tvbox', 'tvhide', 'spotid', 'brews', 'kfav', 'tvmac', 'tvst', 'tvip', 'mus', 'mom', 'tvdoel', 'tvo'];
+const SHARED = ['tv', 'xbox', 'spotify', 'climate', 'coffee', 'weather', 'power', 'imp', 'exp', 'gas', 'scenes', 'repo', 'act', 'cal', 'bell', 'cam', 'tflash', 'list', 'looks', 'vacuum', 'tvbox', 'tvhide', 'spotid', 'brews', 'kfav', 'tvmac', 'tvst', 'tvip', 'mus', 'mom', 'tvdoel', 'tvo', 'los'];
 async function syncCfg() {
   try {
     const r = await call('frontend/get_user_data', { key: 'thuis_app' }); const v = r && r.value;
@@ -155,7 +155,10 @@ const shown = (i) => !E[i] || (!E[i].hidden_by && !E[i].disabled_by);
 const area = (i) => { const e = E[i]; return e ? e.area_id || (D[e.device_id] && D[e.device_id].area_id) || null : null; };
 const ids = (d) => Object.keys(S).filter((i) => dom(i) === d && shown(i)).sort((a, b) => name(a).localeCompare(name(b), 'nl'));
 const on = (i) => S[i] && S[i].state === 'on';
-const lights = () => ids('light').filter((i) => !at(i).is_hue_group && !Array.isArray(at(i).entity_id) && !(E[i] && E[i].entity_category));
+/* Een groep uit Home Assistant verbergt soms zijn eigen lampen. Die willen we wel los kunnen bedienen. */
+const lidVan = () => new Set(Object.keys(S).filter((i) => dom(i) === 'light' && Array.isArray(at(i).entity_id)).flatMap((i) => at(i).entity_id));
+const lampIds = () => { const m = lidVan(); return Object.keys(S).filter((i) => dom(i) === 'light' && (shown(i) || (m.has(i) && E[i].hidden_by === 'integration' && !E[i].disabled_by))).sort((a, b) => name(a).localeCompare(name(b), 'nl')); };
+const lights = () => lampIds().filter((i) => !at(i).is_hue_group && !Array.isArray(at(i).entity_id) && !(E[i] && E[i].entity_category));
 const pick = (k, list, test) => (cfg[k] === '-' ? '' : S[cfg[k]] ? cfg[k] : list.find(test) || '');
 const players = () => ids('media_player');
 const getTv = () => { const l = players(); return pick('tv', l, (i) => plat(i) === 'samsungtv') || (cfg.tv === '-' ? '' : l.find((i) => at(i).device_class === 'tv') || ''); };
@@ -191,6 +194,7 @@ function coffee() {
 const DRINK = { caffe_crema: 'Caffè crema', caffe_grande: 'Caffè grande', caffe_latte: 'Caffè latte', coffee: 'Koffie', x_l_coffee: 'XL-koffie', hot_water: 'Heet water', milk_froth: 'Melkschuim', warm_milk: 'Warme melk', espresso_doppio: 'Dubbele espresso', cafe_au_lait: 'Café au lait', cafe_con_leche: 'Café con leche' };
 const drink = (o) => { const k = String(o).replace(/^.*_program_(beverage|coffee_world)_/, ''); const t = DRINK[k] || k.replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
 const OPS = { inactive: 'Stand-by', ready: 'Klaar voor gebruik', run: 'Wordt gezet', delayedstart: 'Start zo', delayed_start: 'Start zo', pause: 'Gepauzeerd', actionrequired: 'Kijk even bij het apparaat', action_required: 'Kijk even bij het apparaat', finished: 'Klaar', error: 'Storing', aborting: 'Stopt' };
+const isLos = (i) => (cfg.los || []).includes(i);
 function rooms() {
   const m = {};
   const put = (i, k) => { const a = area(i) || '-'; (m[a] = m[a] || { id: a, name: a === '-' ? 'Overig' : (A[a] && A[a].name) || a, lights: [], climate: [], media: [], sw: [], scenes: [] })[k].push(i); };
@@ -200,6 +204,7 @@ function rooms() {
   ids('switch').filter((i) => plat(i) !== 'home_connect' && !(E[i] && E[i].entity_category) && !['hue', 'homewizard'].includes(plat(i))).forEach((i) => put(i, 'sw'));
   ids('scene').filter(area).forEach((i) => put(i, 'scenes'));
   const c = coffee(), ca = c && area(c.any); if (ca) { if (!m[ca]) { put(c.any, 'sw'); m[ca].sw = []; } m[ca].coffee = true; }
+  for (const r of Object.values(m)) { const g = r.lights.filter((i) => !isLos(i)); r.groep = g.length ? g : r.lights; } /* wat meedoet met de kamer */
   return Object.values(m).sort((a, b) => (a.id === '-') - (b.id === '-') || b.lights.length - a.lights.length || a.name.localeCompare(b.name, 'nl'));
 }
 
@@ -260,7 +265,7 @@ function mood(a) {
   if (a.light === 'niet') return;
   if (a.light.startsWith('scene:')) { const q = cfg.scenes.find((x) => x.n === a.light.slice(6)); return q && runSaved(q); }
   const r = rooms().find((x) => x.id === a.room) || mainRoom(); if (!r) return;
-  for (const [l, d] of lampOn(r.lights.filter((i) => live(i) && canDim(i)), a.bri, a.col)) svc('light', 'turn_on', l, d);
+  for (const [l, d] of lampOn(r.groep.filter((i) => live(i) && canDim(i)), a.bri, a.col)) svc('light', 'turn_on', l, d);
 }
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const remoteOf = (t) => { const d = E[t] && E[t].device_id, l = ids('remote'); return l.find((i) => d && E[i] && E[i].device_id === d) || l.find((i) => plat(i) === plat(t)) || ''; };
@@ -555,13 +560,12 @@ ${d.length ? `<section class="card" style="gap:0"><h2 style="margin-bottom:8px">
   },
   kamers() {
     const l = rooms(); if (!l.length) return head('Kamers') + '<section class="card"><p class="mu">Nog geen lampen of apparaten gevonden.</p></section>';
-    const r = l.find((q) => q.id === ui.room) || l[0], any = r.lights.some(on), p = pct(r.lights), n = r.lights.filter(on).length;
-    const useCol = r.lights.some(canColor), useTemp = useCol || r.lights.some(canTemp), cur = r.lights.find((i) => on(i) && (canColor(i) || canTemp(i)));
-    const match = (c) => { if (!cur) return false; const a = at(cur); return Array.isArray(c[2]) ? a.color_mode !== 'color_temp' && a.rgb_color && a.rgb_color.every((v, k) => Math.abs(v - c[2][k]) < 40) : a.color_mode === 'color_temp' && Math.abs(a.color_temp_kelvin - c[2]) < 260; };
-    const light = r.lights.length ? `<section class="card"><div class="sb"><div><h2>Licht</h2><p class="mu">${any ? n + ' van ' + r.lights.length + (r.lights.length === 1 ? ' lamp' : ' lampen') + ' aan' : 'Alles uit'}</p></div>${sw(any, 'room', r.id, 'Alle lampen in ' + r.name)}</div>${r.lights.some(canDim) ? `<div class="sb"><input type="range" id="bri" min="1" max="100" aria-label="Helderheid" value="${p || 1}" data-r="bri" data-v="${esc(r.id)}"><span class="val" id="briv">${any ? (p || 100) + '%' : 'Uit'}</span></div>` : ''}${useTemp ? `<div class="sws">${COL.filter((c) => useCol || !Array.isArray(c[2])).map((c) => `<button aria-label="${c[0]}" aria-pressed="${match(c)}" ${act('color', r.id + '|' + c[0])}><span style="background:${c[1]}"></span></button>`).join('')}</div>` : ''}<div>${r.lights.map((i) => `<button class="lamp" role="switch" aria-checked="${on(i)}" ${act('toggle', i)}><i style="background:${dot(i)}"></i><b>${esc(name(i))}</b><span class="mu">${!live(i) ? 'Niet bereikbaar' : on(i) ? 'Aan' : 'Uit'}</span></button>`).join('')}</div></section>` : '';
+    const r = l.find((q) => q.id === ui.room) || l[0], los = r.lights.filter(isLos), g = r.lights.filter((i) => !isLos(i)), any = g.some(on), p = pct(g), n = g.filter(on).length;
+    const groep = g.length ? `<section class="card"><div class="sb"><div><h2>Licht</h2><p class="mu">${any ? n + ' van ' + g.length + (g.length === 1 ? ' lamp' : ' lampen') + ' aan' : 'Alles uit'}</p></div>${sw(any, 'room', r.id, 'Alle lampen in ' + r.name)}</div>${g.some(canDim) ? `<div class="sb"><input type="range" id="bri" min="1" max="100" aria-label="Helderheid" value="${p || 1}" data-r="bri" data-v="${esc(r.id)}"><span class="val" id="briv">${any ? (p || 100) + '%' : 'Uit'}</span></div>` : ''}${colRow(g, 'color', r.id)}<div>${g.map(lampRow).join('')}</div></section>` : '';
+    const light = groep + (los.length ? `<section class="card"><h2>Losse lampen</h2>${los.map((i) => `<div>${lampRow(i)}${live(i) ? lampBri(i, 'los') : ''}</div>`).join('')}</section>` : ''), beide = groep && los.length;
     const line = (i, t, a, o) => `<section class="card" style="padding:14px 20px"><div class="sb"><div><h2>${esc(name(i))}</h2><p class="mu">${esc(t)}</p></div>${live(i) ? sw(o, a, i, name(i) + ' aan of uit') : ''}</div>${i === getTv() ? volRow(i, 'vol2') + (playerOn(i) && remoteOf(i) ? `<button class="pill" style="margin-top:10px" ${act('sheet', 'remote')}>Afstandsbediening</button>` : '') : ''}</section>`;
     const side = [...r.media.map((i) => line(i, stateText(i), 'power', playerOn(i))), ...r.sw.map((i) => line(i, !live(i) ? 'Niet bereikbaar' : on(i) ? 'Aan' : 'Uit', 'toggle', on(i))), r.coffee ? coffeeCard(coffee()) : '', ...r.climate.map(climateCard), r.scenes.length ? `<section class="card"><h2>Scènes</h2><div class="fill">${r.scenes.map((i) => pill(name(i).replace(new RegExp('^' + r.name.replace(/[^\w ]/g, '.') + '\\s+', 'i'), ''), 0, 'scene', i)).join('')}</div></section>` : ''].join('');
-    return head(r.name, r.lights.length ? `<button class="pill" ${act('autonew', r.id)}>Automatisch</button>` : '') + `<div class="row" data-k="rm">${l.map((q) => pill(q.name, q === r, 'goroom', q.id)).join('')}</div><div class="grid top ${light && side ? 'g18' : ''}">${light}${side ? `<div class="col">${side}</div>` : ''}</div>`;
+    return head(r.name, r.lights.length ? `<button class="pill" ${act('autonew', r.id)}>Automatisch</button>` : '') + `<div class="row" data-k="rm">${l.map((q) => pill(q.name, q === r, 'goroom', q.id)).join('')}</div><div class="grid top ${light && side ? 'g18' : ''}">${beide ? `<div class="col">${light}</div>` : light}${side ? `<div class="col">${side}</div>` : ''}</div>`;
   },
   media() { return mediaPage(); },
   energie() {
@@ -668,10 +672,10 @@ const split = (v) => { const i = v.indexOf('|'); return [v.slice(0, i), v.slice(
 const ACT = {
   tab(v) { ui.tab = v; ui.edit = false; if (ui.grid) { ui.grid = false; document.documentElement.classList.remove('schik'); } ui.confirmLogout = false; render(); const m = $('main'); if (m) m.scrollTop = 0; if (v === 'energie') loadStats(); if (v === 'autos') loadAutos(); extras(); },
   goroom(v) { ui.room = v; render(); },
-  room(v) { const r = rooms().find((x) => x.id === v); if (!r) return; const o = r.lights.filter(on); svc('light', o.length ? 'turn_off' : 'turn_on', o.length ? o : r.lights.filter(live)); },
+  room(v) { const r = rooms().find((x) => x.id === v); if (!r) return; const o = r.groep.filter(on); svc('light', o.length ? 'turn_off' : 'turn_on', o.length ? o : r.groep.filter(live)); },
   toggle(v) { if (!live(v)) return toast(name(v) + ' is niet bereikbaar'); svc(dom(v), on(v) ? 'turn_off' : 'turn_on', v); },
   power(v) { svc('media_player', playerOn(v) ? 'turn_off' : 'turn_on', v); },
-  color(v) { const [r, c] = split(v), q = rooms().find((x) => x.id === r); if (q) setColor(q.lights, COL.find((x) => x[0] === c)); },
+  color(v) { const [r, c] = split(v), q = rooms().find((x) => x.id === r); if (q) setColor(q.groep, COL.find((x) => x[0] === c)); },
   temp(v) { const [i, d] = split(v), a = at(i), st = a.target_temp_step || 0.5, t = Math.min(a.max_temp ?? 30, Math.max(a.min_temp ?? 5, Math.round((a.temperature + d * st) / st) * st)); S[i] = { ...S[i], attributes: { ...a, temperature: t } }; render(); clearTimeout(ACT.tt); ACT.tt = setTimeout(() => svc('climate', 'set_temperature', i, { temperature: Number(t.toFixed(2)) }), 600); },
   mp(v) { const [i, s] = split(v); i === getSpot() ? spot(s) : svc('media_player', s, i); },
   seek: findSpeakers,
@@ -714,7 +718,8 @@ document.addEventListener('submit', (e) => {
 });
 function slide(e, end) {
   const { r, v } = e.target.dataset, n = +e.target.value;
-  if (r === 'bri') { const q = rooms().find((x) => x.id === v); $('#briv').textContent = n + '%'; if (q) dim(q.lights, n, end); }
+  if (r === 'bri') { const q = rooms().find((x) => x.id === v); $('#briv').textContent = n + '%'; if (q) dim(q.groep, n, end); }
+  if (r === 'lbri') { e.target.parentNode.querySelector('.val').textContent = n + '%'; dim([v], n, end); }
   if (r === 'act' || r === 'ed') { e.target.parentNode.querySelector('.val').textContent = n + '%'; if (end) { if (r === 'ed') ui.ed[v] = n; else setAct(...split(v), n); } }
   if (r === 'vol' && end) svc('media_player', 'volume_set', v, { volume_level: n / 100 });
 }

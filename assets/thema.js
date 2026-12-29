@@ -113,10 +113,10 @@ addEventListener('resize', () => { if (tok) render(); });
 /* ---------- blokken die bij de thema's horen ---------- */
 const lampRoom = () => mainRoom() || rooms().find((r) => r.lights.length);
 function lampBlock() {
-  const r = lampRoom(); if (!r || !r.lights.length) return ''; const o = r.lights.some(on), p = o ? pct(r.lights) || 100 : 0, dim = r.lights.some(canDim);
+  const r = lampRoom(); if (!r || !r.lights.length) return ''; const o = r.groep.some(on), p = o ? pct(r.groep) || 100 : 0, dim = r.groep.some(canDim);
   return `<section class="space"><div class="card"><div class="sb"><div><h2>${esc(r.name)}</h2><p class="mu">${o ? 'Aan' + (dim ? ', ' + p + '%' : '') : 'Uit'}</p></div>${sw(o, 'room', r.id, r.name + ' aan of uit')}</div>${dim ? `<div class="sb"><button class="rnd" aria-label="Zachter" ${act('fel', '-10')}>−</button><div class="ticks" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i class="${i < p * 0.24 ? 'v' : ''}" style="height:${14 + i}px"></i>`).join('')}</div><button class="rnd" aria-label="Feller" ${act('fel', '10')}>+</button></div>` : ''}</div></section>`;
 }
-ACT.fel = (d) => { const r = lampRoom(), p = Math.max(1, Math.min(100, Math.round(((r.lights.some(on) ? pct(r.lights) || 60 : 20) + +d) / 10) * 10)); const l = r.lights.filter((i) => live(i) && canDim(i)), a = l.some(on) ? l.filter(on) : l; svc('light', 'turn_on', a, { brightness_pct: p }); };
+ACT.fel = (d) => { const r = lampRoom(), p = Math.max(1, Math.min(100, Math.round(((r.groep.some(on) ? pct(r.groep) || 60 : 20) + +d) / 10) * 10)); const l = r.groep.filter((i) => live(i) && canDim(i)), a = l.some(on) ? l.filter(on) : l; svc('light', 'turn_on', a, { brightness_pct: p }); };
 const clockBlock = () => { const n = new Date(), d = n.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }); return `<section class="klok"><strong>${clock(n)}</strong><span>${esc(d[0].toUpperCase() + d.slice(1))}</span></section>`; };
 function dialCard(i) {
   const a = at(i), t = a.temperature, lo = a.min_temp ?? 5, hi = Math.min(30, a.max_temp ?? 30), f = t == null ? 0 : Math.max(0, Math.min(1, (t - lo) / (hi - lo))), arc = 'M29.300 203A126 126 0 1 1 246.700 203';

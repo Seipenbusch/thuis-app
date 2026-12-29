@@ -64,7 +64,7 @@ const parts = (k) => { const i = k.indexOf(':'); return [k.slice(0, i), k.slice(
 function oneTile(k, w, h) {
   const [s, v] = parts(k);
   if (s === 'lamp') return S[v] ? small(dom(v) === 'light' ? 'lamp' : 'stekker', act('toggle', v), name(v), !live(v) ? 'Niet bereikbaar' : on(v) ? (dom(v) === 'light' && pct([v]) ? pct([v]) + '%' : 'Aan') : 'Uit', on(v), h) : '';
-  if (s === 'kamer') { const r = rooms().find((x) => x.id === v); if (!r || !r.lights.length) return ''; const n = r.lights.filter(on).length; return small('kamer', act('room', v), r.name, n ? n + (n === 1 ? ' lamp aan' : ' lampen aan') : 'Uit', n > 0, h); }
+  if (s === 'kamer') { const r = rooms().find((x) => x.id === v); if (!r || !r.lights.length) return ''; const n = r.lights.filter(on).length; return small('kamer', act('room', v), r.name, n ? n + (n === 1 ? ' lamp aan' : ' lampen aan') : 'Uit', r.groep.some(on), h); }
   if (s === 'scene') return cfg.scenes.some((q) => q.n === v) ? small('scene', act('saved', v), v, '', null, h) : '';
   if (s === 'doe') return v === 'weg' ? small('scene', act('sheet', 'weg'), 'Ik ga weg', '', null, h) : RUN[v] ? small('scene', act('run', v), v, '', null, h) : '';
   if (s === 'app') return getTv() ? small('app', `style="background:${tint(v)};color:#fff" ` + act('app', v), v, ui.tvapp === v ? 'Staat open' : '', null, h) : '';

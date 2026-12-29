@@ -41,7 +41,7 @@ function followArt() {
 }
 async function paint(p) {
   const run = ++artRun, c = await artColors(p); if (run !== artRun || !cfg.sync.on) return; if (!c) { artLast = ''; return; }
-  const r = syncRoom(); if (!r) return; const all = r.lights.filter((i) => live(i) && canColor(i)), l = all.some(on) ? all.filter(on) : all, b = cfg.sync.bri ? { brightness_pct: cfg.sync.bri } : all.some(on) ? {} : { brightness_pct: 50 };
+  const r = syncRoom(); if (!r) return; const all = r.groep.filter((i) => live(i) && canColor(i)), l = all.some(on) ? all.filter(on) : all, b = cfg.sync.bri ? { brightness_pct: cfg.sync.bri } : all.some(on) ? {} : { brightness_pct: 50 };
   if (!c.length) return svc('light', 'turn_on', l, { color_temp_kelvin: 2700, transition: 2, ...b });
   c.forEach((q, n) => svc('light', 'turn_on', l.filter((_, i) => i % c.length === n), { rgb_color: q, transition: 2, ...b }));
 }
@@ -49,7 +49,7 @@ const setSync = (k, v) => { cfg.sync = { ...cfg.sync, [k]: v }; save('cfg', cfg)
 const snap = (l) => ({ items: l.filter(live).map((i) => { const a = at(i), x = { i, on: on(i) }; if (x.on) { if (a.brightness) x.b = a.brightness; if (a.color_mode === 'color_temp' && a.color_temp_kelvin) x.k = a.color_temp_kelvin; else if (canColor(i) && a.rgb_color) x.c = a.rgb_color; } return x; }) });
 ACT.sync = () => {
   const go = !cfg.sync.on, r = syncRoom(); if (!r) return toast('Geen lampen gevonden die van kleur kunnen veranderen');
-  if (go) { save('before', snap(r.lights)); setSync('on', true); artLast = ''; followArt(); toast(nowArt() ? r.name + ' kleurt mee' : r.name + ' kleurt mee zodra er iets speelt'); }
+  if (go) { save('before', snap(r.groep)); setSync('on', true); artLast = ''; followArt(); toast(nowArt() ? r.name + ' kleurt mee' : r.name + ' kleurt mee zodra er iets speelt'); }
   else { artRun++; clearTimeout(artT); setSync('on', false); const b = load('before', null); if (b) runSaved(b); }
   render();
 };
@@ -102,7 +102,7 @@ const WMAX = 4;
 function widgetChoices() { return [['uit', 'Alles uit'], ...rooms().filter((r) => r.lights.length).map((r) => ['kamer:' + r.id, r.name]), ...cfg.scenes.map((q) => ['scene:' + q.n, q.n])]; }
 function widgetButton(k) {
   if (k === 'uit') { const p = [getTv(), getXbox()].filter((i) => i && can(i, 256)); return { t: 'Alles uit', calls: [['light', 'turn_off', { entity_id: lights() }], ...p.map((i) => ['media_player', 'turn_off', { entity_id: i }])] }; }
-  if (k.startsWith('kamer:')) { const r = rooms().find((x) => x.id === k.slice(6)); return r && r.lights.length ? { t: r.name, toggle: r.lights } : null; }
+  if (k.startsWith('kamer:')) { const r = rooms().find((x) => x.id === k.slice(6)); return r && r.lights.length ? { t: r.name, toggle: r.groep } : null; }
   const q = cfg.scenes.find((x) => 'scene:' + x.n === k); if (!q) return null; const off = q.items.filter((x) => !x.on).map((x) => x.i);
   return { t: q.n, calls: [...(off.length ? [['light', 'turn_off', { entity_id: off }]] : []), ...q.items.filter((x) => x.on).map((x) => ['light', 'turn_on', { entity_id: x.i, ...sceneData(x) }])] };
 }
