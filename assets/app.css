@@ -262,3 +262,6 @@ html{background:var(--bg)}.scene body{background:transparent}
 .rijdt .rob{animation:vacrij 5s ease-in-out infinite alternate}.rijdt .borstel{animation:vacdraai .7s linear infinite}.rijdt .oog{animation:vacdraai 1.6s linear infinite}.rijdt .spoor{animation:vacspoor 1s linear infinite}
 @keyframes vacrij{0%{transform:translateX(-34px)}100%{transform:translateX(34px)}}@keyframes vacdraai{to{transform:rotate(360deg)}}@keyframes vacspoor{to{stroke-dashoffset:-16}}
 @media(prefers-reduced-motion:reduce){.rijdt *{animation:none!important}}
+.luchtb{width:100%;max-width:320px;height:auto;display:block}.luchtq{display:flex;align-items:center;gap:8px;font-weight:500}.luchtq i{width:12px;height:12px;border-radius:50%}
+.wind{stroke-dasharray:14 60;stroke-dashoffset:14;opacity:.85}.gaat .wind{animation:luchtop var(--t,3s) linear infinite}.gaat .w2{animation-delay:-.9s}.gaat .w3{animation-delay:-1.700s}.luchtb:not(.gaat) .wind{stroke-dasharray:none;opacity:.5}
+@keyframes luchtop{from{stroke-dashoffset:14}to{stroke-dashoffset:-46}}@media(prefers-reduced-motion:reduce){.gaat *{animation:none!important}}
