@@ -490,7 +490,7 @@ function coffeeCard(c) {
   const st = c.state && S[c.state] ? S[c.state].state : '', busy = /^run$|^delayed/.test(st), isOn = c.power ? on(c.power) : true;
   const off = [c.power, c.selected, c.active].filter(Boolean).every((i) => !live(i));
   const cur = ui.drink && c.options.includes(ui.drink) ? ui.drink : c.selected && c.options.includes(S[c.selected].state) ? S[c.selected].state : c.options[0];
-  const line = off ? 'Niet bereikbaar. Zet het apparaat zelf aan.' : !isOn ? 'Stand-by' : OPS[st] || 'Aan';
+  const spl = c.active && S[c.active] && isSpoel(S[c.active].state) && busy, line = spl ? spoelNaam(S[c.active].state) + ', bezig' : off ? 'Niet bereikbaar. Zet het apparaat zelf aan.' : !isOn ? 'Stand-by' : OPS[st] || 'Aan';
   return `<section class="card" style="justify-content:space-between"><div class="sb"><div><h2>Koffie</h2><p class="mu">${esc(line)}</p></div>${c.power && live(c.power) ? sw(isOn, 'toggle', c.power, 'Koffieapparaat aan of uit') : ''}</div>${c.options.length && isOn && !off ? `<div style="display:flex;gap:8px"><label style="flex:1"><select class="pill" style="width:100%;border:0;font-family:inherit;color:inherit" aria-label="Drankje" data-c="drink">${c.options.map((o) => `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(drink(o))}</option>`).join('')}</select></label>${busy ? (c.stop ? `<button class="pill main" ${act('press', c.stop)}>Stop</button>` : '') : `<button class="pill main" ${act('brew', cur)}>Start</button>`}</div>` : ''}</section>`;
 }
 /* Laat zien wat Home Assistant doorgeeft, handig als er geen game verschijnt. */

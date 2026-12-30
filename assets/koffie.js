@@ -22,7 +22,7 @@ function brewer() {
   return { ...c, dev, own, st, off: [c.power, c.selected, c.active].filter(Boolean).every((i) => !live(i)), on: c.power ? on(c.power) : true, busy: /^(run|delayed_?start|pause)$/.test(st), prog: find1('sensor', /ProgramProgress$/), remote: find1('binary_sensor', /RemoteControlStartAllowed$/), stop: c.stop || find1('button', /StopProgram$/),
     alarm: [[/WaterTankEmpty$/, 'Vul het waterreservoir'], [/BeanContainerEmpty$/, 'Vul de bonen bij'], [/DripTrayFull$/, 'Leeg de lekbak']].filter(([re]) => { const i = find1('sensor', re); return i && S[i].state === 'present'; }).map(([, t]) => t) };
 }
-const brewLine = (b) => (b.off ? 'Niet bereikbaar. Zet het apparaat zelf aan.' : !b.on ? 'Stand-by' : OPS[b.st] || 'Aan');
+const brewLine = (b) => (spoelNu(b) ? spoelNaam(spoelNu(b)) + ', bezig' : b.off ? 'Niet bereikbaar. Zet het apparaat zelf aan.' : !b.on ? 'Stand-by' : OPS[b.st] || 'Aan');
 
 /* ---------- keuzes per drankje ---------- */
 const OPTS = [['bean_amount', /Option\.BeanAmount$/, 'Sterkte'], ['fill_quantity', /Option\.FillQuantity$/, 'Hoeveelheid'], ['coffee_temperature', /Option\.CoffeeTemperature$/, 'Temperatuur'], ['hot_water_temperature', /Option\.HotWaterTemperature$/, 'Temperatuur'], ['coffee_milk_ratio', /Option\.CoffeeMilkRatio$/, 'Koffie en melk'], ['multiple_beverages', /Option\.MultipleBeverages$/, 'Twee kopjes']];
@@ -40,7 +40,7 @@ function choices(b, d) {
   }).filter(Boolean);
 }
 ACT.kof = async (d) => {
-  const b = brewer(); if (!b) return; if (b.busy) { ui.kop = ui.kop && ui.kop.step === 'zet' ? ui.kop : { d: b.active && b.options.includes(S[b.active].state) ? S[b.active].state : d, step: 'zet', o: {}, t0: Date.now(), ran: true }; return ACT.sheet('kop'); }
+  const b = brewer(); if (!b) return; if (spoelNu(b)) return ACT.spoel(''); if (b.busy) { ui.kop = ui.kop && ui.kop.step === 'zet' ? ui.kop : { d: b.active && b.options.includes(S[b.active].state) ? S[b.active].state : d, step: 'zet', o: {}, t0: Date.now(), ran: true }; return ACT.sheet('kop'); }
   const k = ui.kop = { d, step: 'kies', o: {}, wait: true }; ACT.sheet('kop');
   if (b.on && !b.off && b.selected && live(b.selected) && S[b.selected].state !== d) { try { await call('call_service', { domain: 'select', service: 'select_option', service_data: { option: d }, target: { entity_id: b.selected } }); } catch { /* dan zonder extra keuzes */ } }
   for (let n = 0; n < 8 && ui.kop === k && !choices(brewer() || b, d).length; n++) await nap(500);
@@ -91,8 +91,8 @@ const drinkCard = (o) => `<div class="card kd" data-k="kd-${esc(o)}"><button cla
 PAGES.koffie = () => {
   const b = brewer(); if (!b) return head('Koffie') + '<section class="card"><p class="mu">Er is geen koffieapparaat gevonden in Home Assistant. Voeg het toe met Home Connect.</p></section>'; const cur = b.busy ? (ui.kop && ui.kop.d) || (b.active && S[b.active].state) : '';
   const fav = (cfg.kfav || []).map((k) => b.options.find((o) => bkey(o) === k)).filter(Boolean), rest1 = b.options.filter((o) => !isFav(o)), menu = (l) => `<div class="kmenu">${l.map(drinkCard).join('')}</div>`;
-  return head('Koffie', b.power && live(b.power) ? `<span class="hd"><span class="mu">${esc(brewLine(b))}</span>${sw(b.on, 'toggle', b.power, 'Koffieapparaat aan of uit')}</span>` : `<span class="mu">${esc(brewLine(b))}</span>`) + warn(b.off ? [] : b.alarm)
-    + (b.busy ? `<section class="card"><div class="sb"><div><h2>${esc(b.options.includes(cur) ? drink(cur) : 'Koffie')}</h2><p class="mu">Wordt gezet</p></div><button class="pill" ${act('kof', b.options.includes(cur) ? cur : b.options[0])}>Bekijk</button></div></section>` : '')
+  return head('Koffie') + warn(b.off ? [] : b.alarm) + kofApparaat(b)
+    + (b.busy && !spoelNu(b) ? `<section class="card"><div class="sb"><div><h2>${esc(b.options.includes(cur) ? drink(cur) : 'Koffie')}</h2><p class="mu">Wordt gezet</p></div><button class="pill" ${act('kof', b.options.includes(cur) ? cur : b.options[0])}>Bekijk</button></div></section>` : '')
     + (!b.options.length ? '<section class="card"><p class="mu">Zet het apparaat aan. Dan verschijnt hier wat het kan maken.</p></section>' : (fav.length ? `<section class="col" data-k="kf"><h2>Favorieten</h2>${menu(fav)}</section>` : '') + (rest1.length ? `<section class="col" data-k="kr">${fav.length ? '<h2>Alle koffie</h2>' : ''}${menu(rest1)}</section>` : ''));
 };
 ACT.brew = (v) => ACT.kof(v);

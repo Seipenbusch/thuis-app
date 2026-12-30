@@ -251,3 +251,5 @@ html{background:var(--bg)}.scene body{background:transparent}
 @media(min-width:900px){.appg{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:24px 12px}.appb{font-size:14px}.appb img,.appb i{width:68px;height:68px;border-radius:17px}}
 .accu{display:flex;align-items:center;gap:8px;height:48px;padding:0 6px;font-size:15px;font-weight:500;color:var(--mu);font-variant-numeric:tabular-nums}
 .accu .vul{fill:currentColor}.accu .flits{fill:var(--ink);stroke:var(--bg);stroke-width:1.4;paint-order:stroke}.accu.leeg{color:#ff7a5c}[data-theme=licht] .accu.leeg{color:#b93415}
+.kbalk{height:10px;border-radius:5px;background:var(--sf2);overflow:hidden}.kbalk span{display:block;height:100%;border-radius:5px;background:var(--on,var(--ink));transition:width .6s}
+.kz{padding:10px 0;font-weight:500}.kz+.kz{border-top:1px solid var(--ln)}.kz b{font-weight:500}

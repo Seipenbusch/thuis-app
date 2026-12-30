@@ -3,7 +3,7 @@
 let accu = null, schermUit = false, accuR = load('accuR', []);
 const zOpt = () => cfg.zuinig || 'auto', uitMin = () => (cfg.uitna == null || cfg.uitna === '' ? 5 : +cfg.uitna);
 /* Iets bezig wat het scherm of de verbinding nodig heeft? Dan blijft het scherm aan. */
-const bezigNu = () => !!(timers.length || ui.tvaan || (ui.tvb && ui.tvb.stap !== 'klaar') || (ui.kop && ui.kop.step === 'zet') || ui.sheet || ui.updating);
+const bezigNu = () => !!(timers.length || ui.tvaan || (ui.tvb && ui.tvb.stap !== 'klaar') || (ui.kop && ui.kop.step === 'zet') || (ui.spoel && ui.spoel.step === 'bezig') || ui.sheet || ui.updating);
 const tellSch = () => { if (N && N.zuinig) N.zuinig(zn, !!schermUit, !!cfg.opslot); };
 function accuKijk() {
   const eerst = accu && accu.p + '|' + accu.laadt;
