@@ -46,13 +46,25 @@ const colRow = (l, a, v) => { const kl = l.some(canColor), cur = l.find((i) => o
 const lampSt = (i) => (!live(i) ? 'Niet bereikbaar' : on(i) ? (canDim(i) && pct([i]) ? pct([i]) + '%' : 'Aan') : 'Uit');
 const lampRow = (i) => `<div class="lamp" data-k="l-${esc(i)}"><button class="lampn" aria-label="${esc(name(i))} instellen" ${act('lampopen', i)}><i style="background:${dot(i)}"></i><b>${esc(name(i))}</b><span class="mu">${lampSt(i)}</span></button>${live(i) ? sw(on(i), 'toggle', i, name(i) + ' aan of uit') : ''}</div>`;
 const lampBri = (i, k) => (canDim(i) ? `<div class="sb"><input type="range" id="lb-${k}-${esc(i)}" min="1" max="100" aria-label="Helderheid van ${esc(name(i))}" value="${pct([i]) || 1}" data-r="lbri" data-v="${esc(i)}"><span class="val">${on(i) ? (pct([i]) || 100) + '%' : 'Uit'}</span></div>` : '');
-ACT.lampopen = (i) => { ui.lamp = i; ACT.sheet('lamp'); };
+ACT.lampopen = (i) => { ui.lampk = ui.sheet === 'kamer' ? ui.kamer : ''; ui.lamp = i; ACT.sheet('lamp'); };
+ACT.kameropen = (v) => { ui.kamer = v; ACT.sheet('kamer'); };
+/* Snelle standen voor een hele kamer. */
+const STAND = [['Helder', 100, 'Daglicht'], ['Lezen', 80, 'Zacht wit'], ['Gezellig', 35, 'Warm'], ['Nachtlicht', 5, 'Warm']];
+ACT.kstand = (v) => { const [id, n] = split(v), r = rooms().find((q) => q.id === id), q = STAND.find((x) => x[0] === n); if (r && q) for (const [l, d] of lampOn(r.groep.filter((i) => live(i) && canDim(i)), q[1], q[2])) svc('light', 'turn_on', l, d); };
 ACT.lampcol = (v) => { const [i, c] = split(v); if (live(i)) setColor([i], COL.find((x) => x[0] === c)); };
 ACT.los = (i) => { const l = cfg.los || []; setCfg('los', l.includes(i) ? l.filter((x) => x !== i) : [...l, i]); render(); };
+/* De naam van een scène zonder de kamer ervoor. */
+const sceneN = (i, r) => { const n = name(i), k = n.toLowerCase().startsWith(r.name.toLowerCase() + ' ') ? n.slice(r.name.length + 1) : n; return k.charAt(0).toUpperCase() + k.slice(1); };
 const SHEETS = {
+  kamer() {
+    const r = rooms().find((q) => q.id === ui.kamer); if (!r || !r.lights.length) return top2('Kamer'); const g = r.groep, any = g.some(on), p = pct(g), n = r.lights.filter(on).length, sc = r.scenes.filter(live);
+    return top2(r.name) + `<div class="sb"><b style="font-weight:500">${n ? n + (n === 1 ? ' lamp aan' : ' lampen aan') : 'Alles uit'}</b>${sw(any, 'room', r.id, 'Alle lampen in ' + r.name)}</div>${g.some(canDim) ? `<div class="sb"><input type="range" id="kbri" min="1" max="100" aria-label="Helderheid" value="${p || 1}" data-r="kbri" data-v="${esc(r.id)}"><span class="val">${any ? (p || 100) + '%' : 'Uit'}</span></div>` : ''}${colRow(g, 'color', r.id)}`
+      + (g.some((i) => live(i) && canDim(i)) ? `<div class="fill" style="display:grid;grid-template-columns:1fr 1fr">${STAND.map(([t]) => `<button class="pill" ${act('kstand', r.id + '|' + t)}>${t}</button>`).join('')}</div>` : '')
+      + (sc.length ? `<div><h2 style="margin-bottom:8px">Scènes</h2><div class="fill">${sc.map((i) => `<button class="pill" ${act('scene', i)}>${esc(sceneN(i, r))}</button>`).join('')}</div></div>` : '') + (r.lights.length > 1 ? `<div>${r.lights.map(lampRow).join('')}</div>` : '');
+  },
   lamp() {
-    const i = ui.lamp; if (!S[i]) return top2('Lamp'); const r = rooms().find((q) => q.lights.includes(i));
-    return top2(name(i)) + (live(i) ? `<div class="sb"><b style="font-weight:500">${on(i) ? 'Aan' : 'Uit'}</b>${sw(on(i), 'toggle', i, name(i) + ' aan of uit')}</div>${lampBri(i, 'vel')}${colRow([i], 'lampcol', i)}` : '<p class="mu">Niet bereikbaar. Staat de lamp aan bij de schakelaar?</p>')
+    const i = ui.lamp; if (!S[i]) return top2('Lamp'); const r = rooms().find((q) => q.lights.includes(i)), vk = ui.lampk && rooms().find((q) => q.id === ui.lampk);
+    return (vk ? `<button class="back" style="margin:-4px 0 -8px -6px" ${act('kameropen', vk.id)}>${svg('M15 5l-7 7 7 7', 20)}${esc(vk.name)}</button>` : '') + top2(name(i)) + (live(i) ? `<div class="sb"><b style="font-weight:500">${on(i) ? 'Aan' : 'Uit'}</b>${sw(on(i), 'toggle', i, name(i) + ' aan of uit')}</div>${lampBri(i, 'vel')}${colRow([i], 'lampcol', i)}` : '<p class="mu">Niet bereikbaar. Staat de lamp aan bij de schakelaar?</p>')
       + `<div class="sb"><div><b style="font-weight:500">Los van de kamer</b><p class="mu">De schakelaar, helderheid en kleur van ${esc(r && r.id !== '-' ? r.name : 'de groep')} slaan deze lamp dan over</p></div>${sw(isLos(i), 'los', i, 'Los van de kamer')}</div>`;
   },
   remote() {

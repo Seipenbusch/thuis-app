@@ -59,13 +59,16 @@ const TILES = {
 };
 const TI = { app: 'M3 5h18v12H3zM8 21h8M10.500 8.500v5l4-2.500z', lamp: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z', kamer: 'M9 3h6l3 9H6zM12 12v8M8 20h8', scene: 'M12 3l2.200 5.800L20 11l-5.800 2.200L12 19l-2.200-5.800L4 11l5.800-2.200z', stekker: 'M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3' };
 const small = (k, a, t, sub, isOn, h) => `<button class="card tegel ${isOn ? 'aan' : ''} ${h < 100 ? 'plat' : ''}" ${a} ${isOn == null ? '' : `aria-pressed="${!!isOn}"`}>${svg(TI[k], 24)}<span class="cut"><b>${esc(t)}</b>${sub ? `<span class="mu">${esc(sub)}</span>` : ''}</span></button>`;
+/* Lampen: het rondje met de lamp schakelt meteen, de rest van de tegel opent helderheid en kleur. */
+const lampTile = (k, open, schakel, t, sub, isOn, h) => `<section class="card tegel lt ${isOn ? 'aan' : ''} ${h < 100 ? 'plat' : ''}"><button class="lopen" aria-label="${esc(t)}, ${esc(sub)}. Helderheid en kleur" ${open}></button><button class="ltk" aria-label="${esc(t)} aan of uit" aria-pressed="${!!isOn}" ${schakel}>${svg(TI[k], 24)}</button><span class="cut"><b>${esc(t)}</b><span class="mu">${esc(sub)}</span></span></section>`;
 const measure = (i) => { const s = S[i].state, n = Number(s), u = at(i).unit_of_measurement || ''; if (dom(i) === 'binary_sensor') return { motion: ['Beweging', 'Rustig'], occupancy: ['Aanwezig', 'Leeg'], moisture: ['Water!', 'Droog'], smoke: ['Rook!', 'Veilig'] }[at(i).device_class]?.[on(i) ? 0 : 1] || (['door', 'window', 'opening', 'garage_door'].includes(at(i).device_class) ? (on(i) ? 'Open' : 'Dicht') : on(i) ? 'Aan' : 'Uit'); return !live(i) ? '–' : s !== '' && !isNaN(n) ? nl(n, Math.abs(n) >= 100 || n % 1 === 0 ? 0 : 1) + (u === '°C' ? '°' : u ? ' ' + u : '') : s; };
 const parts = (k) => { const i = k.indexOf(':'); return [k.slice(0, i), k.slice(i + 1)]; };
 /* Losse tegels heten soort:wat, bijvoorbeeld lamp:light.keuken. */
 function oneTile(k, w, h) {
   const [s, v] = parts(k);
+  if (s === 'lamp' && S[v] && dom(v) === 'light' && live(v) && canDim(v)) return lampTile('lamp', act('lampopen', v), act('toggle', v), name(v), on(v) ? (pct([v]) ? pct([v]) + '%' : 'Aan') : 'Uit', on(v), h);
   if (s === 'lamp') return S[v] ? small(dom(v) === 'light' ? 'lamp' : 'stekker', act('toggle', v), name(v), !live(v) ? 'Niet bereikbaar' : on(v) ? (dom(v) === 'light' && pct([v]) ? pct([v]) + '%' : 'Aan') : 'Uit', on(v), h) : '';
-  if (s === 'kamer') { const r = rooms().find((x) => x.id === v); if (!r || !r.lights.length) return ''; const n = r.lights.filter(on).length; return small('kamer', act('room', v), r.name, n ? n + (n === 1 ? ' lamp aan' : ' lampen aan') : 'Uit', r.groep.some(on), h); }
+  if (s === 'kamer') { const r = rooms().find((x) => x.id === v); if (!r || !r.lights.length) return ''; const n = r.lights.filter(on).length; return lampTile('kamer', act('kameropen', v), act('room', v), r.name, n ? n + (n === 1 ? ' lamp aan' : ' lampen aan') : 'Uit', r.groep.some(on), h); }
   if (s === 'scene') return cfg.scenes.some((q) => q.n === v) ? small('scene', act('saved', v), v, '', null, h) : '';
   if (s === 'doe') return v === 'weg' ? small('scene', act('sheet', 'weg'), 'Ik ga weg', '', null, h) : RUN[v] ? small('scene', act('run', v), v, '', null, h) : '';
   if (s === 'app') return getTv() ? small('app', `style="background:${tint(v)};color:#fff" ` + act('app', v), v, ui.tvapp === v ? 'Staat open' : '', null, h) : '';

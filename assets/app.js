@@ -722,6 +722,7 @@ document.addEventListener('submit', (e) => {
 function slide(e, end) {
   const { r, v } = e.target.dataset, n = +e.target.value;
   if (r === 'bri') { const q = rooms().find((x) => x.id === v); $('#briv').textContent = n + '%'; if (q) dim(q.groep, n, end); }
+  if (r === 'kbri') { const q = rooms().find((x) => x.id === v); e.target.parentNode.querySelector('.val').textContent = n + '%'; if (q) dim(q.groep, n, end); }
   if (r === 'lbri') { e.target.parentNode.querySelector('.val').textContent = n + '%'; dim([v], n, end); }
   if (r === 'act' || r === 'ed') { e.target.parentNode.querySelector('.val').textContent = n + '%'; if (end) { if (r === 'ed') ui.ed[v] = n; else setAct(...split(v), n); } }
   if (r === 'vol' && end) svc('media_player', 'volume_set', v, { volume_level: n / 100 });
