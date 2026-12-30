@@ -723,6 +723,7 @@ function slide(e, end) {
   const { r, v } = e.target.dataset, n = +e.target.value;
   if (r === 'bri') { const q = rooms().find((x) => x.id === v); $('#briv').textContent = n + '%'; if (q) dim(q.groep, n, end); }
   if (r === 'kbri') { const q = rooms().find((x) => x.id === v); e.target.parentNode.querySelector('.val').textContent = n + '%'; if (q) dim(q.groep, n, end); }
+  if (r === 'vvol') { e.target.parentNode.querySelector('.val').textContent = n; if (end) svc('number', 'set_value', v, { value: n }); }
   if (r === 'lbri') { e.target.parentNode.querySelector('.val').textContent = n + '%'; dim([v], n, end); }
   if (r === 'act' || r === 'ed') { e.target.parentNode.querySelector('.val').textContent = n + '%'; if (end) { if (r === 'ed') ui.ed[v] = n; else setAct(...split(v), n); } }
   if (r === 'vol' && end) svc('media_player', 'volume_set', v, { volume_level: n / 100 });
@@ -741,7 +742,7 @@ document.addEventListener('error', (e) => { if (e.target.nodeName === 'IMG') { b
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { retry = 0; broken.clear(); if (!online) { offSince = Date.now(); connect(); } else { heard = 0; pulse(); } render(); loadStats(); } });
 addEventListener('resize', render);
 addEventListener('online', () => { retry = 0; if (!online) { if (ws) drop('Ander netwerk'); connect(); } });
-const UP = { tvapps: 'media', zoek: 'media', plex: 'media', reis: 'thuis', pakket: 'thuis', widget: 'meer', auto: 'autos', autos: 'meer', acts: 'meer', weer: 'thuis', agenda: 'thuis', lijst: 'thuis', thema: 'meer' };
+const UP = { tvapps: 'media', zoek: 'media', plex: 'media', reis: 'thuis', pakket: 'thuis', stof: 'thuis', widget: 'meer', auto: 'autos', autos: 'meer', acts: 'meer', weer: 'thuis', agenda: 'thuis', lijst: 'thuis', thema: 'meer' };
 window.onBack = () => { if (ui.sheet) { closeSheet(); return true; } if (ui.grid) { ACT.grid(); return true; } if (tok && ui.tab !== 'thuis') { ACT.tab(UP[ui.tab] || 'thuis'); return true; } return false; };
 setInterval(() => { if (!document.hidden) { render(); if (online && (ui.tab === 'energie' || ui.tab === 'thuis')) loadStats(); } }, 10000);
 setInterval(() => check(false), 6 * 3600e3);

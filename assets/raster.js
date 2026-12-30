@@ -33,7 +33,7 @@ function warmTile(i, pw, ph) {
   const d = cfg.look; try { if (d && d.dial) cfg.look = { ...d, dial: false }; return climateCard(i); } finally { cfg.look = d; }
 }
 const coffeeTile = (c, pw, ph) => { const h = coffeeCard(c); return ph >= 150 ? h : h.replace(/<\/div><div style="display:flex;gap:8px">.*<\/section>$/s, '</div></section>'); };
-const vacTile = (pw, ph) => { const h = vacCard(); return ph >= 230 ? h : h.replace(/<select.*<\/select>/s, ''); };
+const vacTile = (pw, ph) => { const h = vacCard(ph >= 330 ? 2 : ph >= 230 ? 1 : 0); return ph >= 230 ? h : h.replace(/<select.*<\/select>/s, ''); };
 
 /* naam, breedte en hoogte op tablet, hoogte op telefoon, kleinste breedte en hoogte, inhoud */
 const TILES = {

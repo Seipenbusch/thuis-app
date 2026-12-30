@@ -257,3 +257,8 @@ html{background:var(--bg)}.scene body{background:transparent}
 .pak{display:flex;align-items:center;gap:14px;padding:9px 0;min-height:56px;width:100%}.pak+.pak{border-top:1px solid var(--ln)}.pak .cut{flex:1;min-width:0;display:grid}.pak b{font-weight:500}.pak i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--ln)}.pak i.nu{background:var(--sun)}.pak i.klaar{background:#3aa676}
 .stap{margin:0;padding-left:22px;display:grid;gap:10px;line-height:1.45}
 .lt{position:relative}.lopen{position:absolute;inset:0;border-radius:inherit}.lt>.cut{pointer-events:none}.ltk{position:relative;z-index:1;flex:none;width:44px;height:44px;margin:-6px 0 0 -6px;border-radius:50%;display:grid;place-items:center;background:rgba(127,127,127,.2)}.ltk{background:color-mix(in srgb,currentColor 15%,transparent)}.lt.plat .ltk{width:40px;height:40px;margin:0 0 0 -6px}
+.vach{display:grid;place-items:center;width:100%}.vacb{width:100%;max-width:340px;height:auto;display:block}.vackrt{width:100%;max-height:420px;object-fit:contain;border-radius:14px}
+.vact{display:grid;gap:8px;width:100%;text-align:left}.vacd{display:flex;align-items:center;gap:16px;padding:12px 0}.vacd+.vacd{border-top:1px solid var(--ln)}
+.rijdt .rob{animation:vacrij 5s ease-in-out infinite alternate}.rijdt .borstel{animation:vacdraai .7s linear infinite}.rijdt .oog{animation:vacdraai 1.6s linear infinite}.rijdt .spoor{animation:vacspoor 1s linear infinite}
+@keyframes vacrij{0%{transform:translateX(-34px)}100%{transform:translateX(34px)}}@keyframes vacdraai{to{transform:rotate(360deg)}}@keyframes vacspoor{to{stroke-dashoffset:-16}}
+@media(prefers-reduced-motion:reduce){.rijdt *{animation:none!important}}
