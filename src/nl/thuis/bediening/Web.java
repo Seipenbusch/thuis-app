@@ -13,7 +13,7 @@ import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.URL;
 
-/** Vaste diensten buiten Home Assistant: Buienradar, stroomprijzen, Spotify en adressen zoeken. Andere adressen worden geweigerd. */
+/** Vaste diensten buiten Home Assistant: Buienradar, stroomprijzen, luchtkwaliteit, Spotify en adressen zoeken. Andere adressen worden geweigerd. */
 final class Web {
     static final int POORT = 8765;
 
@@ -21,7 +21,8 @@ final class Web {
         if (post) return u.equals("https://accounts.spotify.com/api/token");
         return u.matches("https://public\\.api\\.energyzero\\.nl/public/v1/prices\\?energyType=ENERGY_TYPE_ELECTRICITY&date=\\d{2}-\\d{2}-\\d{4}&interval=INTERVAL_HOUR") || u.matches("https://gpsgadget\\.buienradar\\.nl/data/raintext\\?lat=-?\\d{1,2}\\.\\d{1,4}&lon=-?\\d{1,3}\\.\\d{1,4}")
             || u.startsWith("https://api.spotify.com/v1/search?") || u.startsWith("https://api.spotify.com/v1/me/player/recently-played?")
-            || u.matches("https://api\\.pdok\\.nl/bzk/locatieserver/search/v3_1/free\\?rows=4&q=[A-Za-z0-9%._~-]{1,700}") || u.matches("https://nominatim\\.openstreetmap\\.org/search\\?format=jsonv2&limit=5&accept-language=nl&q=[A-Za-z0-9%._~-]{1,700}");
+            || u.matches("https://api\\.pdok\\.nl/bzk/locatieserver/search/v3_1/free\\?rows=4&q=[A-Za-z0-9%._~-]{1,700}") || u.matches("https://air-quality-api\\.open-meteo\\.com/v1/air-quality\\?latitude=-?\\d{1,2}\\.\\d{1,4}&longitude=-?\\d{1,3}\\.\\d{1,4}&current=european_aqi,pm2_5,pm10,birch_pollen,grass_pollen")
+            || u.matches("https://nominatim\\.openstreetmap\\.org/search\\?format=jsonv2&limit=5&accept-language=nl&q=[A-Za-z0-9%._~-]{1,700}");
     }
 
     /** Geeft {code, tekst}. */
