@@ -206,6 +206,6 @@ function plexTile(w, h) {
 }
 /* Ophalen wat in beeld is. */
 function followOut() {
-  if (!online || document.hidden) return; const g = ui.tab === 'thuis' ? gridNow().map((q) => q.k) : []; if (g.includes('regen') || ui.tab === 'weer') loadRain(); if (g.includes('reis') || ui.tab === 'reis') loadBase(); if (g.includes('plex') || ui.tab === 'media') loadPlex();
+  if (!online || document.hidden) return; const g = ui.tab === 'thuis' ? gridNow().map((q) => q.k) : []; const r = resting && !asleep, nu = new Date(); if (g.includes('regen') || ui.tab === 'weer' || (r && rAan('regen'))) loadRain(); if (g.includes('reis') || ui.tab === 'reis' || (r && rAan('reis') && reisNu(nu))) loadBase(); if (g.includes('plex') || ui.tab === 'media') loadPlex();
 }
 
