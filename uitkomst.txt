@@ -1,0 +1,27 @@
+TOT true !!document.querySelector('#adres')
+JS JSON.stringify([N.mac, ver(), document.fonts.size, getComputedStyle(document.body).fontFam => Optional([true,{"code":500,"name":"5.0"},1,"Geist, system-ui, sans-serif","Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"])
+JS document.querySelector('#adres').value='127.0.0.1:8123'; document.querySelector('#adres'). => Optional(0)
+TOT true online && ready
+TOT true lights().length > 1
+JS JSON.stringify([url, !!tok.refresh, Object.keys(S).length, rooms().map(r=>[r.name,r.lights => Optional(["http://127.0.0.1:8123",true,24,[["Overig",2]],"","tents/Resources/web/index.html"])
+JS ACT.tab('kamers'); 0 => Optional(0)
+JS window.__l=lights()[0]; window.__v=S[__l].state; ACT.toggle(__l); 0 => Optional(0)
+TOT true S[__l].state !== __v
+JS __l+' '+__v+' -> '+S[__l].state => Optional(light.hanglamp off -> on)
+JS ACT.kameropen(rooms()[0].id); 0 => Optional(0)
+JS ACT.close(); 0 => Optional(0)
+JS setCfg('plan', planLees('{"v":1,"b":[0,0,600,400],"k":[["Kamer",[10,10,390,10,390,390,10,3 => Optional(0)
+JS ACT.tab('media'); 0 => Optional(0)
+JS ACT.tab('energie'); 0 => Optional(0)
+JS ACT.tab('meer'); 0 => Optional(0)
+JS window.__p=''; rest('POST','/api/config/config_entries/flow',{handler:'shopping_list'}).th => Optional(0)
+JS __p => Optional(ok {"type":"form","flow_id":"01MB3Y08EZ363EHWGB6TQFP177","handler":"shopping_list",)
+JS window.__k=''; picData('http://127.0.0.1:8123/static/icons/favicon-192x192.png').then(d=>w => Optional(0)
+JS __k => Optional(data:image/png;base64,iVBORw0K 5278)
+JS ACT.check(); 0 => Optional(0)
+JS ui.checked => Optional(De Mac-versie van 5.0 is nog niet klaar)
+JS setCfg('look',{...look(),glas:true,bg:'lamp'}); cfg.theme='donker'; ACT.tab('thuis'); 0 => Optional(0)
+JS save('blijft', 42); JSON.stringify(load('drops',[])) => Optional([])
+TOT true online && ready
+JS 'bewaard '+load('blijft',0)+' '+!!tok => Optional(bewaard 42 true)
+JS ACT.kamers; ACT.tab('kamers'); 0 => Optional(0)
