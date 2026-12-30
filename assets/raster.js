@@ -52,6 +52,7 @@ const TILES = {
   prijs: ['Goedkope stroom', 4, 3, 3, 3, 2, (w, h) => priceTile(w, h)],
   regen: ['Buienradar', 4, 3, 3, 2, 2, (w, h) => (N && N.web ? rainCard(h - 126) : '')],
   reis: ['Reistijd', 4, 3, 2, 2, 2, (w, h) => tripTile(w, h)],
+  pakket: ['Pakketten', 4, 3, 3, 2, 2, (w, h) => pakTile(w, h)],
   plex: ['Plex', 6, 5, 5, 3, 3, (w, h) => plexTile(w, h)],
   recent: ['Laatst afgespeeld', 4, 4, 4, 2, 2, (w, h) => recentTile(w, h)],
   xbox: ['Xbox', 8, 5, 4, 3, 3, () => { const x = getXbox(); return x ? hero(x) : ''; }]

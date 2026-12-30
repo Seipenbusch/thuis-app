@@ -1,3 +1,2 @@
-Koffie: apparaat aan- en uitzetten, spoelen en onderhoud
-Zien wanneer reinigen of ontkalken nodig is
-Meldingen over water, bonen en lekbak aanzetten vanuit de app
+Zien welke pakketten er onderweg zijn, van PostNL, DHL en andere bezorgers
+Reistijd: adressen worden beter gevonden, ook met een link uit Waze

@@ -253,3 +253,5 @@ html{background:var(--bg)}.scene body{background:transparent}
 .accu .vul{fill:currentColor}.accu .flits{fill:var(--ink);stroke:var(--bg);stroke-width:1.4;paint-order:stroke}.accu.leeg{color:#ff7a5c}[data-theme=licht] .accu.leeg{color:#b93415}
 .kbalk{height:10px;border-radius:5px;background:var(--sf2);overflow:hidden}.kbalk span{display:block;height:100%;border-radius:5px;background:var(--on,var(--ink));transition:width .6s}
 .kz{padding:10px 0;font-weight:500}.kz+.kz{border-top:1px solid var(--ln)}.kz b{font-weight:500}
+.pak{display:flex;align-items:center;gap:14px;padding:9px 0;min-height:56px;width:100%}.pak+.pak{border-top:1px solid var(--ln)}.pak .cut{flex:1;min-width:0;display:grid}.pak b{font-weight:500}.pak i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--ln)}.pak i.nu{background:var(--sun)}.pak i.klaar{background:#3aa676}
+.stap{margin:0;padding-left:22px;display:grid;gap:10px;line-height:1.45}

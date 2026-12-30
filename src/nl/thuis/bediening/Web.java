@@ -13,14 +13,15 @@ import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.URL;
 
-/** Vaste diensten buiten Home Assistant: Buienradar en Spotify. Andere adressen worden geweigerd. */
+/** Vaste diensten buiten Home Assistant: Buienradar, stroomprijzen, Spotify en adressen zoeken. Andere adressen worden geweigerd. */
 final class Web {
     static final int POORT = 8765;
 
     static boolean mag(String u, boolean post) {
         if (post) return u.equals("https://accounts.spotify.com/api/token");
         return u.matches("https://public\\.api\\.energyzero\\.nl/public/v1/prices\\?energyType=ENERGY_TYPE_ELECTRICITY&date=\\d{2}-\\d{2}-\\d{4}&interval=INTERVAL_HOUR") || u.matches("https://gpsgadget\\.buienradar\\.nl/data/raintext\\?lat=-?\\d{1,2}\\.\\d{1,4}&lon=-?\\d{1,3}\\.\\d{1,4}")
-            || u.startsWith("https://api.spotify.com/v1/search?") || u.startsWith("https://api.spotify.com/v1/me/player/recently-played?");
+            || u.startsWith("https://api.spotify.com/v1/search?") || u.startsWith("https://api.spotify.com/v1/me/player/recently-played?")
+            || u.matches("https://api\\.pdok\\.nl/bzk/locatieserver/search/v3_1/free\\?rows=4&q=[A-Za-z0-9%._~-]{1,700}") || u.matches("https://nominatim\\.openstreetmap\\.org/search\\?format=jsonv2&limit=5&accept-language=nl&q=[A-Za-z0-9%._~-]{1,700}");
     }
 
     /** Geeft {code, tekst}. */
@@ -32,6 +33,7 @@ final class Web {
             c.setConnectTimeout(10000);
             c.setReadTimeout(15000);
             c.setInstanceFollowRedirects(false);
+            if (u.startsWith("https://nominatim.")) c.setRequestProperty("User-Agent", "Thuis (github.com/Seipenbusch/thuis-app)");
             if (sleutel != null && !sleutel.isEmpty() && u.startsWith("https://api.spotify.com/")) c.setRequestProperty("Authorization", "Bearer " + sleutel);
             if (post) {
                 byte[] b = inhoud.getBytes("UTF-8");

@@ -2,12 +2,12 @@
 /* Overzicht op tv: een kort filmpje per moment van de dag, met stem. De app tekent het zelf, zet het om naar mp4
    en geeft het in het eigen netwerk aan de tv, via Google Cast of DLNA. */
 const MOM0 = [
-  { id: 'ochtend', n: 'Goedemorgen', van: '05:00', kl: 'zee', blk: ['weer', 'agenda', 'reis', 'stroom'] },
+  { id: 'ochtend', n: 'Goedemorgen', van: '05:00', kl: 'zee', blk: ['weer', 'agenda', 'reis', 'pakket', 'stroom'] },
   { id: 'middag', n: 'Goedemiddag', van: '12:00', kl: 'blauw', blk: ['weer', 'agenda', 'stroom', 'lijst'] },
   { id: 'werk', n: 'Welkom thuis', van: '16:30', kl: 'avond', blk: ['agenda', 'weer', 'kijken', 'lijst', 'huis'] },
   { id: 'nacht', n: 'Slaap lekker', van: '21:30', kl: 'nacht', blk: ['agenda', 'weer', 'aan', 'stroom'] }
 ];
-const TVBLK = { weer: 'Weer', agenda: 'Agenda', reis: 'Reistijd', stroom: 'Goedkope stroom', lijst: 'Boodschappen', kijken: 'Verder kijken', huis: 'In huis', aan: 'Wat nog aanstaat' };
+const TVBLK = { weer: 'Weer', agenda: 'Agenda', reis: 'Reistijd', pakket: 'Pakketten', stroom: 'Goedkope stroom', lijst: 'Boodschappen', kijken: 'Verder kijken', huis: 'In huis', aan: 'Wat nog aanstaat' };
 const TVKL = {
   zee: { n: 'Zeegroen', g: ['#167a72', '#0c3a40', '#07191c'], a: '79,211,174', b: '28,127,150', ac: '#7ff0cc', land: ['#0f5a58', '#0a2b2f'], zon: 'op' },
   blauw: { n: 'Blauw', g: ['#2a7fb0', '#123f63', '#081d30'], a: '127,208,245', b: '29,154,140', ac: '#9fe3ff', land: ['#1b6474', '#0c3042'], zon: 'hoog' },
@@ -78,6 +78,10 @@ const TVB = {
   kijken() {
     const r = (ui.plex || []).find((x) => x.title === 'Verder kijken'), l = r ? (r.items || r.l || []).slice(0, 3).map((x) => x.title) : []; if (!l.length) return null;
     return { s: 'kijken', kop: V('Verder kijken', 'Continue watching'), l, zeg: V(`Je kunt verder kijken met ${l[0]}.`, `You can continue watching ${l[0]}.`), min: 4.4 };
+  },
+  pakket() {
+    const l = pakketten().filter((p) => pakVandaag(p) || p.status === 'at_pickup_point'); if (!l.length) return null; const n = l.filter((p) => p.status !== 'at_pickup_point'), t = (p) => (p.status === 'at_pickup_point' ? V('Ligt klaar', 'Ready to collect') : (pakWanneer(p, enTaal()).match(/\d\d:\d\d/g) || [V('Vandaag', 'Today')]).join(' – ')), a = n[0], u = a && pakD(a.planned_from);
+    return { s: 'rijen', kop: V('Pakketten', 'Parcels'), l: l.slice(0, 4).map((p) => [pakVan(p), t(p)]), zeg: a ? (enTaal() ? `${n.length === 1 ? 'One parcel is' : telE(n.length) + ' parcels are'} coming today${/ between /.test(pakWanneer(a, true)) ? ', from ' + uurV(u) : ''}.` : `Vandaag ${n.length === 1 ? 'komt er één pakket' : 'komen er ' + tel(n.length) + ' pakketten'}${/ tussen /.test(pakWanneer(a)) ? ', vanaf ' + uurV(u) : ''}.`) : enTaal() ? 'A parcel is ready to be collected.' : 'Er ligt een pakket klaar om op te halen.', min: 4 };
   },
   huis() {
     const n = lights().filter(on).length, c = getClimate(), v = getVac(), o = openings(), l = [[V('Lampen', 'Lights'), n ? n + V(' aan', ' on') : V('Alles uit', 'All off')]];
