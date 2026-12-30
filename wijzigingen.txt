@@ -1,2 +1,2 @@
-Kamers als tegels, zodat je meteen ziet wat er aan staat
-Plattegrond met je lampen en apparaten op hun echte plek
+Kamers staan nu als vaste knoppen naast de plattegrond
+Op de plattegrond sleep je alleen nog lampen en apparaten
