@@ -36,7 +36,7 @@ async function artColors(p) {
 const syncRoom = () => rooms().find((r) => r.id === cfg.sync.room && r.lights.some(canColor)) || [mainRoom(), ...rooms()].find((r) => r && r.lights.some(canColor));
 let artLast = '', artT = 0, artRun = 0;
 function followArt() {
-  if (!cfg.sync.on || !online) return; const m = nowArt(), k = m && m[0] ? m[1] + '|' + m[0].split('?')[0] + '|' + (m[0].match(/cache=\w+/) || '') : '';
+  if (!cfg.sync.on || !online || hsAan()) return; const m = nowArt(), k = m && m[0] ? m[1] + '|' + m[0].split('?')[0] + '|' + (m[0].match(/cache=\w+/) || '') : '';
   if (!k || k === artLast) return; artLast = k; clearTimeout(artT); artT = setTimeout(() => paint(m[0]), 700);
 }
 async function paint(p) {
