@@ -249,3 +249,5 @@ html{background:var(--bg)}.scene body{background:transparent}
 .appb span{width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .appb small{color:var(--mu);margin-top:-6px}.appb.weg img{opacity:.35}
 @media(min-width:900px){.appg{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:24px 12px}.appb{font-size:14px}.appb img,.appb i{width:68px;height:68px;border-radius:17px}}
+.accu{display:flex;align-items:center;gap:8px;height:48px;padding:0 6px;font-size:15px;font-weight:500;color:var(--mu);font-variant-numeric:tabular-nums}
+.accu .vul{fill:currentColor}.accu .flits{fill:var(--ink);stroke:var(--bg);stroke-width:1.4;paint-order:stroke}.accu.leeg{color:#ff7a5c}[data-theme=licht] .accu.leeg{color:#b93415}
