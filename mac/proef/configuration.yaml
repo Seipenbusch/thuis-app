@@ -1,0 +1,36 @@
+homeassistant:
+  name: Proef
+  time_zone: Europe/Amsterdam
+  latitude: 52.1
+  longitude: 5.1
+  auth_providers:
+    - type: trusted_networks
+      trusted_networks: [127.0.0.1, "::1"]
+      allow_bypass_login: true
+    - type: homeassistant
+http:
+frontend:
+config:
+onboarding:
+demo:
+input_boolean:
+  a: {initial: true}
+  b: {initial: false}
+input_number:
+  h: {min: 0, max: 255, initial: 180}
+template:
+  - light:
+      - name: Leeslamp
+        unique_id: l1
+        state: "{{ is_state('input_boolean.a', 'on') }}"
+        level: "{{ states('input_number.h') | int }}"
+        turn_on: {action: input_boolean.turn_on, target: {entity_id: input_boolean.a}}
+        turn_off: {action: input_boolean.turn_off, target: {entity_id: input_boolean.a}}
+        set_level:
+          - {action: input_boolean.turn_on, target: {entity_id: input_boolean.a}}
+          - {action: input_number.set_value, target: {entity_id: input_number.h}, data: {value: "{{ brightness }}"}}
+      - name: Hanglamp
+        unique_id: l2
+        state: "{{ is_state('input_boolean.b', 'on') }}"
+        turn_on: {action: input_boolean.turn_on, target: {entity_id: input_boolean.b}}
+        turn_off: {action: input_boolean.turn_off, target: {entity_id: input_boolean.b}}

@@ -1,3 +1,2 @@
-Rustscherm met pakketten, stofzuiger, reistijd, regen en het filter van je luchtreiniger
-Agenda op het rustscherm toont nu vandaag en morgen
-Per melding aan of uit te zetten bij Instellingen
+Nieuw: Thuis voor de Mac, te downloaden bij deze release
+Op Android verandert er niets

@@ -1,0 +1,5 @@
+tot online && ready
+js 'bewaard '+load('blijft',0)+' '+!!tok
+js ACT.kamers; ACT.tab('kamers'); 0
+wacht 2
+beeld 9-tweede-keer

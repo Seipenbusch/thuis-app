@@ -1,0 +1,49 @@
+tot !!document.querySelector('#adres')
+beeld 1-start
+js JSON.stringify([N.mac, ver(), document.fonts.size, getComputedStyle(document.body).fontFamily, navigator.userAgent])
+js document.querySelector('#adres').value='127.0.0.1:8123'; document.querySelector('#adres').dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('button[type=submit]').click(); 0
+wacht 8
+tot online && ready
+tot lights().length > 1
+js JSON.stringify([url, !!tok.refresh, Object.keys(S).length, rooms().map(r=>[r.name,r.lights.length]), problem, location.href.slice(-30)])
+wacht 3
+venster 2-thuis
+js ACT.tab('kamers'); 0
+wacht 2
+beeld 3-kamers
+js window.__l=lights()[0]; window.__v=S[__l].state; ACT.toggle(__l); 0
+tot S[__l].state !== __v
+js __l+' '+__v+' -> '+S[__l].state
+js ACT.kameropen(rooms()[0].id); 0
+wacht 2
+beeld 3b-kamer
+js ACT.close(); 0
+js setCfg('plan', planLees('{"v":1,"b":[0,0,600,400],"k":[["Kamer",[10,10,390,10,390,390,10,390]],["Gang",[410,10,590,10,590,390,410,390]]],"d":[[400,100,400,190]]}')); ACT.kvorm('plan'); 0
+wacht 2
+beeld 3c-plattegrond
+js ACT.tab('media'); 0
+wacht 3
+beeld 4-media
+js ACT.tab('energie'); 0
+wacht 2
+beeld 5-energie
+js ACT.tab('meer'); 0
+wacht 2
+beeld 6-instellingen
+js window.__p=''; rest('POST','/api/config/config_entries/flow',{handler:'shopping_list'}).then(r=>window.__p='ok '+JSON.stringify(r).slice(0,80),e=>window.__p='fout '+e.message); 0
+wacht 3
+js __p
+js window.__k=''; picData('http://127.0.0.1:8123/static/icons/favicon-192x192.png').then(d=>window.__k=d.slice(0,30)+' '+d.length); 0
+wacht 3
+js __k
+js ACT.check(); 0
+wacht 6
+js ui.checked
+js setCfg('look',{...look(),glas:true,bg:'lamp'}); cfg.theme='donker'; ACT.tab('thuis'); 0
+wacht 3
+venster 7-glas
+maat 400x800
+wacht 2
+beeld 8-smal
+js save('blijft', 42); JSON.stringify(load('drops',[]))
+wacht 2
