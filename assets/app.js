@@ -133,7 +133,7 @@ async function svc(domain, service, ids, data) {
 }
 
 /* ---------- instellingen delen tussen tablet en telefoon ---------- */
-const SHARED = ['tv', 'xbox', 'spotify', 'climate', 'coffee', 'weather', 'power', 'imp', 'exp', 'gas', 'scenes', 'repo', 'act', 'cal', 'bell', 'cam', 'tflash', 'list', 'looks', 'vacuum', 'tvbox', 'tvhide', 'spotid', 'brews', 'kfav', 'tvmac', 'tvst', 'tvip', 'mus', 'mom', 'tvdoel', 'tvo', 'los'];
+const SHARED = ['tv', 'xbox', 'spotify', 'climate', 'coffee', 'weather', 'power', 'imp', 'exp', 'gas', 'scenes', 'repo', 'act', 'cal', 'bell', 'cam', 'tflash', 'list', 'looks', 'vacuum', 'tvbox', 'tvhide', 'spotid', 'brews', 'kfav', 'tvmac', 'tvst', 'tvip', 'mus', 'mom', 'tvdoel', 'tvo', 'los', 'plan', 'plek', 'plekweg'];
 async function syncCfg() {
   try {
     const r = await call('frontend/get_user_data', { key: 'thuis_app' }); const v = r && r.value;
