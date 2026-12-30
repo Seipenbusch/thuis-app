@@ -1,2 +1,1 @@
-Eigen pagina voor de stofzuiger, met tekening, zuigkracht, water, onderdelen en geluid
-Tik op de tegel van de stofzuiger om hem te openen
+Updates zoeken lukt nu ook als GitHub even geen vragen meer aanneemt

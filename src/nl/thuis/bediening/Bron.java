@@ -100,7 +100,11 @@ final class Bron {
     }
 
     static Update github(String repo) throws Exception {
-        JSONObject j = new JSONObject(tekst("https://api.github.com/repos/" + repo + "/releases/latest"));
+        String t;
+        try { t = tekst("https://api.github.com/repos/" + repo + "/releases/latest"); }
+        catch (FileNotFoundException e) { throw e; }
+        catch (IOException e) { return omweg(repo); } // GitHub laat per internetaansluiting maar 60 vragen per uur toe
+        JSONObject j = new JSONObject(t);
         Update u = new Update();
         u.naam = j.getString("tag_name").replaceAll("^[vV]", "");
         u.code = code(u.naam);
@@ -111,6 +115,31 @@ final class Bron {
             if (link.startsWith("https://github.com/") && link.endsWith(".apk")) { u.apk = link; return u; }
         }
         throw new IOException("In de laatste release zit geen APK");
+    }
+
+    /** De gewone webpagina verwijst door naar de nieuwste versie en kent die grens niet. */
+    static Update omweg(String repo) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL("https://github.com/" + repo + "/releases/latest").openConnection();
+        try {
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(20000);
+            c.setUseCaches(false);
+            c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("User-Agent", "Thuis");
+            int s = c.getResponseCode();
+            if (s == 404) throw new FileNotFoundException(repo);
+            return uitAdres(repo, c.getHeaderField("Location"));
+        } finally { c.disconnect(); }
+    }
+
+    static Update uitAdres(String repo, String naar) throws IOException {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("https://github\\.com/[\\w.-]+/[\\w.-]+/releases/tag/(v?(\\d+\\.\\d+))").matcher(naar == null ? "" : naar);
+        if (!m.matches()) throw new IOException("Geen versie gevonden");
+        Update u = new Update();
+        u.naam = m.group(2);
+        u.code = code(u.naam);
+        u.apk = "https://github.com/" + repo + "/releases/download/" + m.group(1) + "/Thuis-" + u.naam + ".apk";
+        return u;
     }
 
     static Update zoek(String basis, String repo) throws Exception {
@@ -124,7 +153,7 @@ final class Bron {
         if (repo.length() > 0) {
             try { Update g = github(repo); if (beste == null || g.code > beste.code) beste = g; }
             catch (FileNotFoundException e) { fout = "GitHub-repo niet gevonden, niet openbaar of nog zonder release"; }
-            catch (Exception e) { fout = "Zoeken op GitHub lukt niet"; }
+            catch (Exception e) { fout = "GitHub is niet bereikbaar. Controleer je internet en probeer het zo nog eens"; }
         }
         if (beste == null && fout != null) throw new IOException(fout);
         return beste;
