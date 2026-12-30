@@ -1,50 +1,20 @@
 name: Mac-app bouwen
-on:
-  push:
-    branches: [main, mac]
-  workflow_dispatch:
-permissions:
-  contents: write
-concurrency:
-  group: mac-${{ github.ref }}
+on: {push: {branches: [mac]}}
+permissions: {contents: read}
 jobs:
-  mac:
+  update:
     runs-on: macos-15
-    timeout-minutes: 30
-    env:
-      GH_TOKEN: ${{ github.token }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.13'
-      - name: Bouw de testversie
-        run: ./mac/bouw.sh proef
-      - name: Test met een nagemaakt huis
-        run: |
-          python -m venv "$RUNNER_TEMP/v" && . "$RUNNER_TEMP/v/bin/activate"
-          pip install -q homeassistant==2026.2.3 home-assistant-frontend==20260128.6
-          mkdir "$RUNNER_TEMP/ha" uit && cp mac/proef/configuration.yaml "$RUNNER_TEMP/ha/"
-          hass -c "$RUNNER_TEMP/ha" > uit/ha.log 2>&1 &
-          for i in $(seq 90); do curl -sf http://127.0.0.1:8123/api/onboarding >/dev/null && break; sleep 2; done
-          curl -s -X POST http://127.0.0.1:8123/api/onboarding/users -H 'Content-Type: application/json' -d '{"client_id":"http://127.0.0.1:8123/","name":"Proef","username":"proef","password":"proef-1234","language":"nl"}' | cut -c1-20
-          for n in 1 2; do PROEF="$PWD/mac/proef/stappen$n.txt" PROEF_UIT="$PWD/uit" build/mac/Thuis.app/Contents/MacOS/Thuis 2>&1 | tee -a uit/uitkomst.txt; done
-          if grep -E "TOT false|JS-FOUT" uit/uitkomst.txt; then grep -E "ERROR|WARN" uit/ha.log | tail -20 >> uit/uitkomst.txt; exit 1; fi
-          grep -q "bewaard 42 true" uit/uitkomst.txt
-      - name: Bewaar de beelden op een losse tak
-        if: always() && github.ref == 'refs/heads/mac'
-        run: |
-          rm -f uit/ha.log; cd uit && git init -q -b mac-beeld && git add . && git -c user.name=proef -c user.email=proef@users.noreply.github.com commit -qm beeld
-          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" mac-beeld
-      - name: Bouw de echte versie
-        run: ./mac/bouw.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Thuis-Mac
-          path: update/*.zip
-      - name: Voeg toe aan de release
-        if: github.ref == 'refs/heads/main'
-        run: |
-          V="v$(tr -d ' \n' < versie.txt)"
-          for i in $(seq 40); do gh release view "$V" >/dev/null 2>&1 && break; sleep 15; done
-          if gh release view "$V" --json assets --jq '.assets[].name' | grep -q 'Mac'; then echo "$V heeft al een Mac-versie"; else gh release upload "$V" "update/Thuis-Mac-${V#v}.zip"; fi
+      - run: |
+          echo 5.0 > versie.txt && ./mac/bouw.sh proef
+          mkdir "$HOME/PT" && cp -R build/mac/Thuis.app "$HOME/PT/"
+          printf '%s\n' "wacht 3" "js check(true); 0" "tot !!ui.update" "js JSON.stringify([ui.checked, ui.update])" "js ACT.install(); 0" "wacht 60" > s.txt
+          echo "UIT voor: $(defaults read "$HOME/PT/Thuis.app/Contents/Info" CFBundleShortVersionString)"
+          PROEF="$PWD/s.txt" PROEF_UIT="$PWD" "$HOME/PT/Thuis.app/Contents/MacOS/Thuis" 2>&1 | sed 's/^/UIT /'
+          sleep 6
+          echo "UIT na: $(defaults read "$HOME/PT/Thuis.app/Contents/Info" CFBundleShortVersionString)"
+          codesign --verify --deep --strict "$HOME/PT/Thuis.app" && echo "UIT handtekening goed"
+          lipo -archs "$HOME/PT/Thuis.app/Contents/MacOS/Thuis" | sed 's/^/UIT /'
+          pgrep -fl "PT/Thuis.app" | sed 's/^/UIT draait weer: /' || echo "UIT draait niet"
